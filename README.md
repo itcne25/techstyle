@@ -1,6 +1,6 @@
 # TechStyle
 
-TechStyle ist ein Flask-Demoshop für das TBZ-DevOps-Projekt. Die übernommene Tag-13-Containerlösung läuft seit Tag 14 nachweislich auf AWS EC2. Die Projektarbeit für Tag 15–22 ergänzt Security, DORA sowie einen vorbereiteten AWS-Kubernetes- und GitOps-Pfad. Der [Projektabgleich für Tag 1–12](docs/PROJECT_AUDIT_DAYS_01_12.md) und das [Abnahmeprotokoll für Kubernetes](PROTOKOLL.md) dokumentieren die Beleglage.
+TechStyle ist ein Flask-Demoshop für das TBZ-DevOps-Projekt. Die übernommene Tag-13-Containerlösung wurde an Tag 14 erfolgreich mit Docker Compose auf AWS EC2 ausgerollt. Tag 15–22 ergänzen Security, DORA und einen im AWS Learner Lab überprüften GitOps-Pfad. Der [Projektabgleich für Tag 1–12](docs/PROJECT_AUDIT_DAYS_01_12.md) und das [Kubernetes-Abnahmeprotokoll](PROTOKOLL.md) dokumentieren die Beleglage.
 
 ## Aktueller Aufbau
 

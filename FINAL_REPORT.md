@@ -1,16 +1,16 @@
 # TechStyle Final Review
 
-Die Teamarbeit setzt die übernommene Containerlösung mit Flask, Gunicorn und PostgreSQL fort. Für Tag 14 sind erfolgreiche AWS-Auslieferungen belegt. Die Arbeiten für Tag 15–22 ergänzen automatisierte Security-Prüfungen, eine DORA-Auswertung, AWS-Infrastruktur als Code und einen vorbereiteten GitOps-Pfad. Der Betriebsstand der neuen Komponenten steht im [Abnahmeprotokoll](PROTOKOLL.md).
+Die Teamarbeit setzt die übernommene Containerlösung mit Flask, Gunicorn und PostgreSQL fort. Auf den belegten EC2-Rollouts von Tag 14 baut jetzt ein zweiter AWS-Pfad mit Terraform, MicroK8s und Argo CD auf. Der Lab-Shop wurde per Git aktualisiert, und Prometheus erfasste Messwerte aller drei Nodes. Der Betriebsstand steht im [Abnahmeprotokoll](PROTOKOLL.md).
 
 ## Architektur und Pipeline
 
-Der belegte AWS-Pfad baut und prüft den Shop, legt ein Image mit Commit-SHA in ECR ab und startet es auf EC2 mit Docker Compose. Der ergänzte Pfad veröffentlicht geprüfte Images auch in GHCR. Terraform und Ansible stellen dafür einen MicroK8s-Cluster in AWS bereit. Argo CD liest das Helm-Chart und die Zielversion aus Git und synchronisiert Web, PostgreSQL und Ingress. Prometheus und Grafana ergänzen den Blick auf die Cluster-Nodes. [Betriebsdokumentation](docs/AWS_KUBERNETES.md)
+Der EC2-Compose-Pfad baut und prüft den Shop, legt ein Image mit Commit-SHA in ECR ab und startet es auf EC2. Terraform und Ansible stellten einen MicroK8s-Cluster bereit. Argo CD las dessen Helm-Chart und Image-Tag aus Git und synchronisierte Web, PostgreSQL und Ingress. Im Lab stammte das Image aus einer privaten ECR-Registry. Der GHCR-Workflow ist für den Zielbetrieb vorbereitet. [Betriebsdokumentation](docs/AWS_KUBERNETES.md)
 
 ## Beleglage
 
 - In der AWS-Historie sind drei grüne Deployments am 28. Oktober 2026 bestätigt. Im gewählten 90-Tage-Fenster sind das 0.03 pro Tag bei einer medianen Lead Time von rund zehn Minuten. Ohne gemeldeten Incident lässt sich die Wiederherstellungsdauer nicht bestimmen. [DORA-Auswertung](DORA.md)
-- Die lokalen Anwendungstests bestätigen die geschützte Bestellbestätigung, den abgesicherten Admin-Zugriff, die Passwortumstellung und die Healthchecks. Snyk-Läufe, Containervergleich und roter Gate-Beweis stehen aus. [Security-Pitch](PITCH.md)
-- Terraform-Validierung und Helm-Lint sind lokal erfolgreich. Der Live-Beleg für AWS-Provisionierung, mindestens zwei Helm-Revisionen, Argo CD, Self-Heal und Monitoring steht aus. [Abnahmeprotokoll](PROTOKOLL.md)
+- Acht Anwendungstests und der Compose-Smoke-Test mit PostgreSQL waren erfolgreich. Der ECR-Basisscan meldete 13 High-Findings für das Debian-Image und keine Findings für den Alpine-Kandidaten. Snyk benötigt ein gültiges `SNYK_TOKEN` für den Scan und den Finding-basierten Gate-Nachweis. [Security-Pitch](PITCH.md)
+- Terraform und Ansible stellten drei AWS-Nodes bereit. Die Demo belegt zwei Helm-Revisionen, `Synced/Healthy`, Self-Heal, das neue Image aus Git und echte Grafana-Messwerte. Der kurze Ingress-Timeout während des Wechsels ist erfasst. [Abnahmeprotokoll](PROTOKOLL.md)
 
 ## Reflexionsentwurf für das Team
 
@@ -18,4 +18,4 @@ Die unveränderlichen Image-Tags machen die tatsächlich ausgelieferte Revision 
 
 ## Abschlusspräsentation
 
-Der [Foliensatz](PRESENTATION.md) enthält die Architektur, die realen Messwerte und einen Ablauf für die Live-Demo. Vor der Abnahme werden die noch ausstehenden Artefakte und Screenshots im [Protokoll](PROTOKOLL.md) eingetragen.
+Der [Foliensatz](PRESENTATION.md) enthält Architektur, Messwerte und den Ablauf der Live-Demo. Die lokal exportierte Präsentation ergänzt die Screenshots. Die AWS-Arbeit und die offenen Team- und Security-Nachweise lassen sich im [Projekt-PR](https://github.com/itcne25/techstyle/pull/1) prüfen.

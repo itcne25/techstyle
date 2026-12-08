@@ -5,6 +5,24 @@ paginate: true
 lang: de-CH
 ---
 
+<style>
+section {
+  background: #f5f7fc;
+  color: #1d2740;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 30px;
+  padding: 48px 64px;
+}
+section h1 { color: #192645; font-size: 56px; }
+section h2 { color: #43577e; font-size: 36px; }
+section strong { color: #a81535; }
+section.lead { background: #192645; color: #edf1ff; }
+section.lead h1 { color: #ffffff; font-size: 78px; }
+section.lead h2 { color: #d2defb; }
+</style>
+
+<!-- _class: lead -->
+
 # TechStyle
 
 ## Vom Flask-Shop zur überprüfbaren Auslieferung
@@ -29,17 +47,19 @@ Quelle [AWS-Deployment-Nachweise](DEPLOYMENT.md#nachweise)
 
 **GitOps-Pfad** · Git → Tests und Security-Gate → GHCR → Image-SHA in Helm-Values → Argo CD → MicroK8s auf EC2
 
-Terraform erstellt die AWS-Ressourcen. Ansible installiert und konfiguriert den Cluster. Prometheus und Grafana zeigen die Hostmetriken. Der GitOps-Pfad ist für die Live-Abnahme vorbereitet.
+Terraform erstellt die AWS-Ressourcen. Ansible installiert und konfiguriert den Cluster. Prometheus und Grafana zeigen die Hostmetriken.
+
+Im AWS Learner Lab lief der Shop mit drei MicroK8s-Nodes, Ingress über die Elastic IP und SHA-Images aus der privaten ECR-Registry.
 
 ---
 
 # Security im Lieferprozess
 
-- Snyk prüft Abhängigkeiten, Quellcode und Containerimage.
+- Die Pipeline verwendet Snyk für Abhängigkeiten, Quellcode und Containerimage.
 - High- und Critical-Findings aus SCA und SAST blockieren die Image-Veröffentlichung.
 - Der Shop schützt Bestellbestätigungen, Admin-Aktionen und gespeicherte Passwörter. Die lokalen Tests belegen diese Änderungen.
 
-Der Snyk-Bericht und der rote Gate-Nachweis werden nach dem ersten reellen Scan ergänzt.
+**ECR-Vergleich:** 13 High-Findings im Debian-Image, leere Ergebnisliste für den Alpine-Kandidaten. Snyk-Scan und Finding-basierter Gate-Nachweis benötigen ein gültiges Token.
 
 ---
 
@@ -56,14 +76,23 @@ Alle drei Auslieferungen fanden am gleichen Tag statt. Die [Auswertung](DORA.md)
 
 ---
 
-# Live-Demo nach der AWS-Abnahme
+# GitOps im AWS Lab
 
-1. Grünen Build und SHA-Tag in der Registry zeigen.
-2. Änderung des Tags in Git zeigen und Argo CD bei der Synchronisierung beobachten.
-3. Shop, `/healthz` und die tatsächlich laufende Image-Version öffnen.
-4. Self-Heal und das Grafana-Dashboard mit realen Daten zeigen.
+Der Git-Commit änderte den Image-Tag. Argo CD rollte die neue Version aus und stellte nach einer manuellen Skalierung die Replikazahl aus Git wieder her.
 
-Der aktuelle Nachweisstand steht im [Abnahmeprotokoll](PROTOKOLL.md).
+- Shop und Monitoring meldeten `Synced` und `Healthy`.
+- Der laufende Pod verwendete denselben Digest wie das ECR-Image.
+- Der Ingress-Healthcheck war nach dem Wechsel erfolgreich.
+
+---
+
+# Monitoring auf drei Nodes
+
+- Prometheus erfasste CPU, Arbeitsspeicher und Root-Dateisystem.
+- Grafana zeigte die Messreihen der drei EC2-Nodes.
+- Alle drei Node-Exporter lieferten `up = 1`.
+
+Die Screenshots stehen in der lokalen Abnahmemappe. [Abnahmeprotokoll](PROTOKOLL.md)
 
 ---
 

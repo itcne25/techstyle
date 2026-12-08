@@ -10,7 +10,7 @@
 
 ## Messwerte vom 8. Dezember 2026
 
-Die GitHub-API lieferte im 90-Tage-Fenster drei erfolgreiche AWS-Deployments. Die Auswahl umfasst die belegten Oktober-Läufe [40673898995](https://github.com/itcne25/techstyle/actions/runs/40673898995), [40686928216](https://github.com/itcne25/techstyle/actions/runs/40686928216) und [40689342120](https://github.com/itcne25/techstyle/actions/runs/40689342120). Die Werte stammen aus einem lokalen Lauf von `dora_collect.py` und `dora.py` gegen die öffentliche GitHub-API. Der neue GitHub-Workflow-Lauf steht aus.
+Die GitHub-API lieferte im 90-Tage-Fenster drei erfolgreiche AWS-Deployments. Die Auswahl umfasst die belegten Oktober-Läufe [40673898995](https://github.com/itcne25/techstyle/actions/runs/40673898995), [40686928216](https://github.com/itcne25/techstyle/actions/runs/40686928216) und [40689342120](https://github.com/itcne25/techstyle/actions/runs/40689342120). Die Auswertung lief lokal und im [grünen DORA-Workflow des Projekt-PRs](https://github.com/itcne25/techstyle/actions/runs/48103374329). Der GitHub-Lauf enthält die Metriktabelle und das Deployment-CSV.
 
 | Metrik | Wert | Kursskala |
 | --- | ---: | --- |
