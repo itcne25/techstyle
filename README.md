@@ -32,7 +32,7 @@ python -m pip install -r requirements-container.txt pytest
 python -m pytest tests/ -v
 ```
 
-Der aktuelle Cloud-Deploy läuft über [Tag-14-GitHub-Actions](.github/workflows/deploy-aws.yml), nachdem die in [DEPLOYMENT.md](DEPLOYMENT.md) genannten Secrets und AWS-Ressourcen bereitstehen. Ein Push auf `main` testet den Stack, veröffentlicht ein Image mit Commit-SHA in ECR und aktualisiert EC2. Frühere Deploy-Beispiele stehen im [Archiv](docs/archive/README.md).
+Der aktuelle Cloud-Deploy läuft über [Tag-14-GitHub-Actions](.github/workflows/deploy-aws.yml) und die in [DEPLOYMENT.md](DEPLOYMENT.md) genannten Secrets und AWS-Berechtigungen. Ein Push auf `main` testet den Stack, veröffentlicht ein Image mit Commit-SHA in ECR und startet oder erstellt bei Bedarf den EC2-Host. Frühere Deploy-Beispiele stehen im [Archiv](docs/archive/README.md).
 
 Für Tag 18–21 stehen die Einrichtung und die Schritte zur Übergabe an Argo CD in [AWS Kubernetes](docs/AWS_KUBERNETES.md). Beide AWS-Pfade verwenden getrennte Ressourcen. Die Kubernetes-Version wird über die SHA-Tags in den Helm-Values gewählt.
 

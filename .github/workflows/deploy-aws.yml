@@ -95,7 +95,7 @@ jobs:
     name: Deploy image to EC2 with Compose
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -106,44 +106,11 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
-      - name: Allow this runner to reach EC2 over SSH
-        id: ssh-access
+      - name: Validate application secrets
         run: |
           set -euo pipefail
-          runner_ip=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
-          target=$(aws ec2 describe-instances \
-            --filters "Name=tag:Name,Values=techstyle-ec2" "Name=instance-state-name,Values=running" \
-            --query 'Reservations[].Instances[].[PublicIpAddress,SecurityGroups[0].GroupId]' --output text)
-          if [[ -z "$target" || "$target" == *$'\n'* ]]; then
-            echo '::error title=EC2 instance not found::Expected exactly one running EC2 instance tagged Name=techstyle-ec2'
-            exit 1
-          fi
-          read -r EC2_HOST group <<< "$target"
-          if [[ ! "$EC2_HOST" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || ! "$group" =~ ^sg-[[:alnum:]]+$ ]]; then
-            echo '::error title=EC2 instance not ready::The techstyle-ec2 instance must have a public IPv4 address and security group'
-            exit 1
-          fi
-          echo "EC2_HOST=$EC2_HOST" >> "$GITHUB_ENV"
-          rule=$(aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp \
-            --port 22 --cidr "$runner_ip/32" \
-            --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)
-          if [[ -z "$rule" || "$rule" == "None" ]]; then
-            echo "::error title=SSH access rule not created::AWS did not return a security group rule ID"
-            exit 1
-          fi
-          echo "group=$group" >> "$GITHUB_OUTPUT"
-          echo "rule=$rule" >> "$GITHUB_OUTPUT"
-      - name: Prepare SSH and server configuration
-        env:
-          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          IMAGE: ${{ needs.build.outputs.image }}
-        run: |
-          set -euo pipefail
-          for secret_name in EC2_HOST EC2_SSH_PRIVATE_KEY EC2_KNOWN_HOSTS POSTGRES_PASSWORD SECRET_KEY; do
-            if [[ -z "${!secret_name}" ]]; then
+          for secret_name in POSTGRES_PASSWORD SECRET_KEY; do
+            if [[ -z "${!secret_name:-}" ]]; then
               echo "::error title=Missing repository secret::$secret_name is empty or not set"
               exit 1
             fi
@@ -160,10 +127,23 @@ jobs:
             echo '::error title=Invalid repository secrets::POSTGRES_PASSWORD and SECRET_KEY must be different'
             exit 1
           fi
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      - name: Ensure deployment EC2 exists
+        id: ec2
+        env:
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: python scripts/ensure_deploy_ec2.py
+      - name: Prepare SSH and server configuration
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          set -euo pipefail
           umask 077
-          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/techstyle-ssh-key"
-          printf '%s\n' "$EC2_KNOWN_HOSTS" | sed -E "s/^[^[:space:]]+/$EC2_HOST/" \
-            > "$RUNNER_TEMP/techstyle-known-hosts"
           printf 'POSTGRES_PASSWORD=%s\nSECRET_KEY=%s\nTECHSTYLE_IMAGE=%s\n' \
             "$POSTGRES_PASSWORD" "$SECRET_KEY" "$IMAGE" > "$RUNNER_TEMP/techstyle.env"
       - name: Copy Compose configuration and deploy
@@ -173,18 +153,18 @@ jobs:
           set -euo pipefail
           key="$RUNNER_TEMP/techstyle-ssh-key"
           hosts="$RUNNER_TEMP/techstyle-known-hosts"
-          ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" 'mkdir -p ~/techstyle'
+          ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" 'cloud-init status --wait && mkdir -p ~/techstyle'
           scp -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" docker-compose.prod.yml "ubuntu@$EC2_HOST:~/techstyle/docker-compose.prod.yml"
           scp -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "$RUNNER_TEMP/techstyle.env" "ubuntu@$EC2_HOST:~/techstyle/.env.next"
           aws ecr get-login-password --region "$AWS_REGION" | ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" "docker login --username AWS --password-stdin '$ECR_REGISTRY'"
           ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" 'cd ~/techstyle && chmod 600 .env.next && docker compose --env-file .env.next -f docker-compose.prod.yml pull && mv .env.next .env && docker compose --env-file .env -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 180 && curl --fail --silent --show-error http://127.0.0.1/healthz'
           curl --fail --silent --show-error --retry 5 --retry-delay 3 "http://$EC2_HOST/healthz"
       - name: Revoke temporary SSH access
-        if: ${{ always() && steps.ssh-access.outputs.rule != '' }}
+        if: ${{ always() && steps.ec2.outputs.rule != '' }}
         env:
-          GROUP: ${{ steps.ssh-access.outputs.group }}
-          RULE: ${{ steps.ssh-access.outputs.rule }}
+          GROUP: ${{ steps.ec2.outputs.group }}
+          RULE: ${{ steps.ec2.outputs.rule }}
         run: aws ec2 revoke-security-group-ingress --group-id "$GROUP" --security-group-rule-ids "$RULE"
       - name: Remove temporary SSH and Compose secrets
         if: always()
-        run: rm -f "$RUNNER_TEMP/techstyle-ssh-key" "$RUNNER_TEMP/techstyle-known-hosts" "$RUNNER_TEMP/techstyle.env"
+        run: rm -f "$RUNNER_TEMP/techstyle-ssh-key" "$RUNNER_TEMP/techstyle-ssh-public-key" "$RUNNER_TEMP/techstyle-known-hosts" "$RUNNER_TEMP/techstyle.env"
