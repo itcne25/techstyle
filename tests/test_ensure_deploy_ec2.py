@@ -115,10 +115,47 @@ def test_console_host_key_decodes_authenticated_console_output(monkeypatch):
         f"TECHSTYLE_SSH_HOST_KEY={host_key}\n".encode()
     ).decode()
     monkeypatch.setattr(
-        ensure_deploy_ec2, "aws_json", lambda *args: {"Output": output}
+        ensure_deploy_ec2,
+        "aws_json",
+        lambda *args, **_kwargs: {"Output": output},
     )
 
     assert ensure_deploy_ec2.console_host_key("i-new") == host_key
+
+
+def test_console_host_key_treats_empty_response_as_not_ready(monkeypatch):
+    aws_json = Mock(return_value={})
+    monkeypatch.setattr(ensure_deploy_ec2, "aws_json", aws_json)
+
+    assert ensure_deploy_ec2.console_host_key("i-new") is None
+    aws_json.assert_called_once_with(
+        "ec2",
+        "get-console-output",
+        "--instance-id",
+        "i-new",
+        "--latest",
+        allow_empty_json=True,
+    )
+
+
+def test_run_aws_reports_empty_json_for_required_responses(monkeypatch):
+    monkeypatch.setattr(
+        ensure_deploy_ec2.subprocess,
+        "run",
+        lambda *_args, **_kwargs: Mock(returncode=0, stdout="", stderr=""),
+    )
+
+    assert (
+        ensure_deploy_ec2.run_aws(
+            "ec2", "get-console-output", allow_empty_json=True
+        )
+        == {}
+    )
+    with pytest.raises(
+        RuntimeError,
+        match="AWS ec2 describe-instances returned an empty JSON response",
+    ):
+        ensure_deploy_ec2.run_aws("ec2", "describe-instances")
 
 
 def test_new_instance_pins_and_persists_its_console_host_key(

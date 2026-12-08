@@ -27,7 +27,9 @@ AMI_PARAMETER = (
 HOST_KEY_MARKER = "TECHSTYLE_SSH_HOST_KEY="
 
 
-def run_aws(*args: str, output_json: bool = True) -> Any:
+def run_aws(
+    *args: str, output_json: bool = True, allow_empty_json: bool = False
+) -> Any:
     command = ["aws", "--no-cli-pager", *args]
     if output_json:
         command.extend(["--output", "json"])
@@ -40,11 +42,21 @@ def run_aws(*args: str, output_json: bool = True) -> Any:
         action = " ".join(args[:2])
         detail = result.stderr.strip() or f"exit status {result.returncode}"
         raise RuntimeError(f"AWS {action} failed: {detail}")
-    return json.loads(result.stdout) if output_json else None
+    if not output_json:
+        return None
+    action = " ".join(args[:2])
+    if not result.stdout.strip():
+        if allow_empty_json:
+            return {}
+        raise RuntimeError(f"AWS {action} returned an empty JSON response")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"AWS {action} returned invalid JSON") from error
 
 
-def aws_json(*args: str) -> Any:
-    return run_aws(*args)
+def aws_json(*args: str, allow_empty_json: bool = False) -> Any:
+    return run_aws(*args, allow_empty_json=allow_empty_json)
 
 
 def aws_wait(*args: str) -> None:
@@ -431,6 +443,7 @@ def console_host_key(instance_id: str) -> str | None:
         "--instance-id",
         instance_id,
         "--latest",
+        allow_empty_json=True,
     )
     output = response.get("Output") or ""
     decoded = decode_console_output(output)
