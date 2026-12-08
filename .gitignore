@@ -32,6 +32,8 @@ build/
 *.tfstate.*
 *.tfplan
 terraform.tfvars
+terraform/backend.conf
+deployments.csv
 
 # IDEs / Editors
 .vscode/
