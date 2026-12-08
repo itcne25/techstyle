@@ -24,11 +24,13 @@ ansible-playbook -i ansible/inventory.aws_ec2.yml --private-key "$SSH_KEY" ansib
 
 Die Ausgabe des ersten Befehls gehört in die vertrauenswürdige `known_hosts`-Datei des Operators. Terraform, Ansible und Boto3 müssen auf dem ausführenden Rechner installiert sein. Die Steuerung läuft auf der Control Plane mit `sudo microk8s kubectl` oder über eine dort abgesicherte Kubeconfig. Kubeconfig und SSH-Schlüssel enthalten Zugangsdaten.
 
-Für das rohe Manifest ein veröffentlichtes Image auswählen und den Laufzeit-Secret wie unten anlegen. Mit `kubectl -n techstyle set image --local -f k8s/app-deployment.yaml web="$IMAGE" -o yaml | kubectl -n techstyle apply -f -` ausrollen. Vor dem Wechsel zum Chart das Deployment, StatefulSet und die Services des Manifests entfernen. PVC und Laufzeit-Secret im Namespace behalten. Der gleiche Release-Name verbindet den erhaltenen Claim mit dem neuen StatefulSet.
+Für das rohe Manifest ein veröffentlichtes Image auswählen und den Laufzeit-Secret wie unten anlegen. Die Referenz `ghcr.io/itcne25/techstyle:replace-with-published-sha` in `k8s/app-deployment.yaml` durch das Image ersetzen und mit `kubectl -n techstyle apply -f -` einlesen. Für ein privates Image `spec.template.spec.imagePullSecrets` im Web-Deployment ergänzen. Vor dem Wechsel zum Chart das Deployment, StatefulSet und die Services des Manifests entfernen. PVC und Laufzeit-Secret im Namespace behalten. Der gleiche Release-Name verbindet den erhaltenen Claim mit dem neuen StatefulSet.
 
 ## Tag 19 · Helm und Ingress
 
 Der Container-Workflow veröffentlicht nach erfolgreichem Test und Security-Gate `ghcr.io/itcne25/techstyle:sha-<commit>`. Die Registry muss das Image lesbar machen. Bei privaten Images `image.pullSecrets` auf ein vorhandenes Registry-Secret im Namespace setzen. Zwei vorhandene SHA-Tags für die Helm-Historie auswählen. Den Ingress-Host `techstyle.<CONTROL_IP>.nip.io` mit der Elastic IP aus `terraform -chdir=terraform output -raw control_ip` bilden.
+
+Die AWS-Lab-Demo bezieht das Image aus der privaten ECR-Registry `techstyle-k8s` und verwendet [values-aws-lab.yaml](../charts/techstyle/values-aws-lab.yaml). Dazu `techstyle-ecr` als `kubernetes.io/dockerconfigjson` im Namespace `techstyle` hinterlegen. ECR-Anmeldetokens laufen nach 12 Stunden ab. Vor späteren Pulls den Secret mit einem frischen Token aktualisieren. Die Produktionsvorlage bleibt auf das GHCR-Image ausgelegt.
 
 Einmalig pro Umgebung einen unabhängigen Laufzeit-Secret erstellen. Das PostgreSQL-Passwort ist hexadezimal, damit es im `DATABASE_URL` unverändert verwendet werden kann. Dateien in einem privaten temporären Verzeichnis verhindern Shell-Argumente mit Secrets.
 
@@ -69,6 +71,8 @@ curl -fsS "http://$SHOP_HOST/healthz"
 ```
 
 Nach `Synced` und `Healthy` einen neuen veröffentlichten Tag ausschliesslich in Git eintragen. Git-SHA, Container-Image und erfolgreichen Healthcheck protokollieren. Für den Self-Heal-Nachweis die Replikazahl des Web-Deployments kurz ändern und beobachten, wie Argo CD sie auf den Git-Wert zurücksetzt. Die Argo-CD-UI erreicht der Operator per SSH-Tunnel zur Control Plane und `kubectl -n argocd port-forward svc/argocd-server 8080:443`.
+
+Die Lab-Application liest den Branch `feat/aws-gitops` und `values-aws-lab.yaml`. Dazu vor dem Anwenden der Application `spec.source.targetRevision` und `spec.source.helm.valueFiles` in einer lokalen Kopie setzen. Die Monitoring-Application verwendet denselben Branch für ihre zweite Quelle, damit das Dashboard des Lab-Branches geladen wird.
 
 **Test und Produktion** verwenden im Lab getrennte Namespaces (`techstyle-test`, `techstyle`) und separate Argo Applications mit demselben API-Server. `values-test.yaml` würde einen Vorab-SHA, einen separaten DNS-Namen und kleine Ressourcengrenzen setzen. Produktionswerte geben einen geprüften SHA, produktives TLS, passende Replikazahl und gesicherte Datenhaltung vor. Für einen Shop mit realen Kundendaten ist ein eigener Produktionscluster mit eigener AWS-Kontogrenze vorgesehen.
 

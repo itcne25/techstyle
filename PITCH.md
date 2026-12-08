@@ -12,7 +12,9 @@ Snyk prüft die Python-Abhängigkeiten auf bekannte Lücken und den Quellcode au
 
 ## Der Beweis
 
-Die lokalen Tests prüfen den Zugriff auf Bestellungen aus einer zweiten Sitzung, die Admin-Anmeldung, den Schutz von Formularen und die Umstellung eines früher gespeicherten Passworts. Der rote Snyk-Lauf und ein Vergleich der Container-Findings vor und nach einem Basisimage-Wechsel stehen aus. Die oben beschriebenen Risiken stammen aus der Prüfung des bestehenden Codes.
+Die lokalen Tests prüfen den Zugriff auf Bestellungen aus einer zweiten Sitzung, die Admin-Anmeldung, den Schutz von Formularen und die Umstellung eines früher gespeicherten Passworts. Der ECR-Basisscan für Linux/AMD64 meldete im Debian-Image 13 High-, 7 Medium- und 1 Low-Finding. Beim Alpine-Kandidaten war die Ergebnisliste leer. Der AWS-Scan bezieht sich auf die vom ECR-Scanner erkannten Systempakete.
+
+Der [Snyk-Lauf](https://github.com/itcne25/techstyle/actions/runs/48102549318) blockierte wegen fehlender Authentifizierung. Der separate Nachweis eines blockierenden Findings bleibt offen, bis ein gültiger `SNYK_TOKEN` verfügbar ist.
 
 ## Der Nutzen
 

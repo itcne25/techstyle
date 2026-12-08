@@ -32,10 +32,12 @@ def test_legacy_password_is_upgraded_after_login(client):
     with database.engine.begin() as db:
         db.execute(text("INSERT INTO users (username, email, password) "
                         "VALUES ('legacy', 'legacy@example.test', 'scrypt:old-password')"))
-    assert client.post("/login", data={"username": "legacy", "password": "wrong"}).status_code == 200
+    bad_login = client.post("/login", data={"username": "legacy", "password": "wrong"})
+    assert bad_login.status_code == 200
     credentials = {"username": "legacy", "password": "scrypt:old-password"}
     assert client.post("/login", data=credentials).status_code == 302
     with database.engine.connect() as db:
-        stored = db.execute(text("SELECT password FROM users WHERE username = 'legacy'")).scalar_one()
+        query = text("SELECT password FROM users WHERE username = 'legacy'")
+        stored = db.execute(query).scalar_one()
     assert stored.startswith("scrypt:32768:8:1$")
     assert client.post("/login", data=credentials).status_code == 302

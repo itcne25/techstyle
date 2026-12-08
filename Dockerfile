@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.11-alpine
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -7,8 +7,8 @@ WORKDIR /app
 # Cache dependencies separately; tests and development tools stay outside the image.
 COPY requirements-container.txt .
 RUN pip install --no-cache-dir -r requirements-container.txt \
-    && groupadd --gid 10001 app \
-    && useradd --uid 10001 --gid app --create-home app
+    && addgroup -S -g 10001 app \
+    && adduser -S -D -u 10001 -G app app
 
 COPY app.py database.py seed_data.py ./
 COPY templates ./templates

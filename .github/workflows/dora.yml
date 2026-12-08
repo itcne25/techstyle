@@ -1,6 +1,8 @@
 name: DORA-Metriken
 
 on:
+  pull_request:
+    paths: [DORA.md, scripts/dora.py, scripts/dora_collect.py, .github/workflows/dora.yml]
   workflow_dispatch:
     inputs:
       tage:
@@ -22,7 +24,7 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       DORA_WORKFLOW: ${{ vars.DORA_WORKFLOW || 'deploy-aws.yml' }}
-      DORA_TAGE: ${{ inputs.tage || '28' }}
+      DORA_TAGE: ${{ inputs.tage || (github.event_name == 'pull_request' && '90') || '28' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
