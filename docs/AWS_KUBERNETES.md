@@ -2,6 +2,8 @@
 
 Terraform erstellt in AWS eine VPC, ein Subnetz, eine Security Group, eine stabile Ingress-IP und drei Ubuntu-EC2-Instanzen vom Typ `t3.medium`. Ansible entdeckt die Nodes über das Tag `Cluster=techstyle-k8s`, richtet auf einer Control Plane und zwei Workern MicroK8s ein und installiert Argo CD. Der wiederverwendete Cluster deckt die Projektaufträge Tag 18–20 ab. Die separaten Classroom-Praxisaufträge können unabhängig davon durchgeführt werden.
 
+Traefik nimmt HTTP über Host-Port 80 an. Ansible hinterlegt die Elastic IP der Control Plane als Ingress-Adresse, damit Kubernetes und Argo CD denselben aktiven Endpoint melden. Bei einer Aktualisierung wird pro Node zuerst der alte Traefik-Pod entfernt, damit der Host-Port für den Ersatz frei wird.
+
 ## Voraussetzungen
 
 - AWS-Zugang und Berechtigungen für EC2, S3 und den authentifizierten EC2-Konsolenabruf. Im Learner Lab müssen temporäre Zugangsdaten bei jeder neuen Sitzung aktualisiert werden.

@@ -89,6 +89,40 @@
       ansible.builtin.command: microk8s kubectl wait nodes --all --for=condition=Ready --timeout=300s
       changed_when: false
 
+    - name: Read the Traefik DaemonSet
+      ansible.builtin.command: microk8s kubectl -n ingress get daemonset traefik -o json
+      register: traefik_daemonset
+      changed_when: false
+
+    - name: Publish the Elastic IP served by the Traefik host ports
+      vars:
+        containers: "{{ (traefik_daemonset.stdout | from_json).spec.template.spec.containers }}"
+        existing_args: "{{ (containers | selectattr('name', 'eq', 'traefik') | first).args }}"
+        endpoint_pattern: '^--providers\.kubernetesingress\.ingressendpoint\.(publishedservice|ip)='
+        endpoint_arg: "--providers.kubernetesingress.ingressendpoint.ip={{ public_ip_address }}"
+        desired_args: "{{ (existing_args | reject('match', endpoint_pattern) | list) + [endpoint_arg] }}"
+        existing_rollout: "{{ (traefik_daemonset.stdout | from_json).spec.updateStrategy.rollingUpdate }}"
+        desired_rollout: {maxSurge: 0, maxUnavailable: 1}
+        patch:
+          spec:
+            updateStrategy:
+              type: RollingUpdate
+              rollingUpdate: "{{ desired_rollout }}"
+            template:
+              spec:
+                containers:
+                  - name: traefik
+                    args: "{{ desired_args }}"
+      ansible.builtin.command:
+        argv: [microk8s, kubectl, -n, ingress, patch, daemonset, traefik, '--type=strategic', --patch, '{{ patch | to_json }}']
+      # A replacement Traefik pod needs the old pod to release its host ports.
+      when: existing_args != desired_args or existing_rollout != desired_rollout
+      changed_when: true
+
+    - name: Wait for Traefik to serve the configured ingress
+      ansible.builtin.command: microk8s kubectl -n ingress rollout status daemonset/traefik --timeout=180s
+      changed_when: false
+
     - name: Create the Argo CD namespace
       ansible.builtin.shell: |
         set -o pipefail
