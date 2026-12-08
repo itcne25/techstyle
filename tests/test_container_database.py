@@ -1,6 +1,7 @@
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 from datetime import datetime
+from werkzeug.datastructures import Authorization
 
 import database
 from seed_data import seed
@@ -20,6 +21,8 @@ def test_checkout_with_quoted_customer_name(client):
     assert order["total"] == product["price"] * 2
     assert item["order_id"] == order["id"]
     assert item["quantity"] == 2
+    with client.application.test_client() as another_browser:
+        assert another_browser.get(f"/order/{order['id']}").status_code == 404
 
 
 def test_admin_accepts_database_datetime_values(client, monkeypatch):
@@ -44,7 +47,17 @@ def test_admin_accepts_database_datetime_values(client, monkeypatch):
         return result
 
     monkeypatch.setattr("app.query_db", timestamp_rows)
-    assert client.get("/admin").status_code == 200
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    assert client.get("/admin").status_code == 404
+    monkeypatch.setenv("ADMIN_PASSWORD", "tests-only")
+    assert client.get("/admin").status_code == 401
+    auth = Authorization("basic", {"username": "admin", "password": "tests-only"})
+    assert client.get("/admin", auth=auth).status_code == 200
+    assert client.get("/admin/seed", auth=auth).status_code == 405
+    assert client.post("/admin/seed", auth=auth).status_code == 400
+    with client.session_transaction() as session:
+        token = session["admin_csrf"]
+    assert client.post("/admin/seed", data={"csrf_token": token}, auth=auth).status_code == 302
 
 
 def test_seed_on_restart_preserves_changes(client):
