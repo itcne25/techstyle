@@ -19,7 +19,7 @@
       "datasource": {"type": "prometheus", "uid": "${prometheus}"},
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
       "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-      "targets": [{"refId": "A", "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=\"techstyle-node\",mode=\"idle\"}[5m])))", "legendFormat": "{{instance}}"}]
+      "targets": [{"refId": "A", "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=~\"techstyle-node|node-exporter\",mode=\"idle\"}[5m])))", "legendFormat": "{{instance}}"}]
     },
     {
       "id": 2,
@@ -28,7 +28,7 @@
       "datasource": {"type": "prometheus", "uid": "${prometheus}"},
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
       "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-      "targets": [{"refId": "A", "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=\"techstyle-node\"} / node_memory_MemTotal_bytes{job=\"techstyle-node\"})", "legendFormat": "{{instance}}"}]
+      "targets": [{"refId": "A", "expr": "100 * (1 - node_memory_MemAvailable_bytes{job=~\"techstyle-node|node-exporter\"} / node_memory_MemTotal_bytes{job=~\"techstyle-node|node-exporter\"})", "legendFormat": "{{instance}}"}]
     },
     {
       "id": 3,
@@ -37,7 +37,7 @@
       "datasource": {"type": "prometheus", "uid": "${prometheus}"},
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
       "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
-      "targets": [{"refId": "A", "expr": "100 * (1 - node_filesystem_avail_bytes{job=\"techstyle-node\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{job=\"techstyle-node\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})", "legendFormat": "{{instance}}"}]
+      "targets": [{"refId": "A", "expr": "100 * (1 - node_filesystem_avail_bytes{job=~\"techstyle-node|node-exporter\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"} / node_filesystem_size_bytes{job=~\"techstyle-node|node-exporter\",mountpoint=\"/\",fstype!~\"tmpfs|overlay|squashfs\"})", "legendFormat": "{{instance}}"}]
     },
     {
       "id": 4,
@@ -46,7 +46,7 @@
       "datasource": {"type": "prometheus", "uid": "${prometheus}"},
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
       "fieldConfig": {"defaults": {"unit": "short", "min": 0, "max": 1}, "overrides": []},
-      "targets": [{"refId": "A", "expr": "up{job=\"techstyle-node\"}", "legendFormat": "{{instance}}"}]
+      "targets": [{"refId": "A", "expr": "up{job=~\"techstyle-node|node-exporter\"}", "legendFormat": "{{instance}}"}]
     }
   ]
 }

@@ -1,10 +1,12 @@
-name: Tag 13 - Container build, test and publish
+name: Container build, test and publish
 
 on:
   push:
-    branches: [day_13_solution]
+    branches: [main, day_13_solution]
+    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml]
   pull_request:
-    branches: [day_13_solution]
+    branches: [main, day_13_solution]
+    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml]
   workflow_dispatch:
 
 permissions:
@@ -49,7 +51,7 @@ jobs:
 
   publish:
     needs: verify
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/day_13_solution'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/day_13_solution')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -69,7 +71,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=sha,format=long
-            type=raw,value=day13
+            type=raw,value=day13,enable=${{ github.ref == 'refs/heads/day_13_solution' }}
       - uses: docker/build-push-action@v6
         with:
           context: .

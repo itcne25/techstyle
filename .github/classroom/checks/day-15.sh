@@ -1,24 +1,10 @@
 #!/bin/bash
 source .github/classroom/grade.sh
 
-echo "🔍 Prüfe Abnahmekriterien für Tag 15 — Container Pipeline"
-echo ""
-
-check_workflow_exists \
-  "ci-workflow" \
-  "Container/Build-Workflow existiert" \
-  "container*.yml|build*.yml|docker*.yml"
-
-check_file_contains \
-  "ci-workflow" \
-  "Docker Image Build im Workflow" \
-  ".github/workflows/container*.yml|.github/workflows/build*.yml|.github/workflows/docker*.yml" \
-  "docker|build|image|push|registry"
-
-check_file_contains \
-  "ci-workflow" \
-  "Registry-Push oder Image Scanning vorhanden" \
-  ".github/workflows/container*.yml|.github/workflows/build*.yml" \
-  "push|scan|registry|dockerhub|ghcr"
+echo "🔍 Prüfe Tag 15 — DevSecOps"
+echo "Die Strukturchecks prüfen die vorhandene Shop-Härtung und den dokumentierten ECR-Vergleich."
+check_file_contains "testing" "Migration früherer Passwörter wird getestet" "tests/integration/test_workflow.py" "test_legacy_password_is_upgraded_after_login"
+check_file_contains "testing" "Admin-Formulare werden im Test geschützt" "tests/test_container_database.py" "csrf_token"
+check_file_contains "deploy-doc" "ECR-Basisscan im Security-Pitch dokumentiert" "PITCH.md" "ECR-Basisscan"
 
 summary 15

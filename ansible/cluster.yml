@@ -1,0 +1,144 @@
+---
+- name: Install MicroK8s on the EC2 nodes
+  hosts: control:workers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 240
+
+    - name: Collect node hostname
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    - name: Check the MicroK8s snap
+      ansible.builtin.command: snap list microk8s
+      register: microk8s_snap
+      changed_when: false
+      failed_when: microk8s_snap.rc != 0 and 'no matching snaps installed' not in microk8s_snap.stderr
+      environment:
+        LANG: C
+
+    - name: Install MicroK8s with its containerd runtime
+      ansible.builtin.command: snap install microk8s --classic --channel=1.35/stable
+      when: microk8s_snap.rc != 0
+      changed_when: true
+
+    - name: Wait for MicroK8s
+      ansible.builtin.command: timeout 300 microk8s status --wait-ready
+      changed_when: false
+
+- name: Join workers to the control plane
+  hosts: workers
+  serial: 1
+  become: true
+  gather_facts: false
+  vars:
+    control_node: "{{ groups['control'] | first }}"
+  tasks:
+    - name: Read cluster membership from the control plane
+      ansible.builtin.command: microk8s kubectl get nodes -o name
+      delegate_to: "{{ control_node }}"
+      register: cluster_nodes
+      changed_when: false
+
+    - name: Join a node missing from the cluster
+      when: ('node/' ~ ansible_facts.hostname) not in cluster_nodes.stdout_lines
+      block:
+        - name: Create a one-time join command on the control plane
+          ansible.builtin.command: microk8s add-node --token-ttl -1
+          delegate_to: "{{ control_node }}"
+          register: join_command
+          changed_when: true
+          no_log: true
+
+        - name: Join over the private VPC address
+          ansible.builtin.command:
+            argv:
+              - microk8s
+              - join
+              - "{{ join_command.stdout | regex_search(endpoint_pattern) }}"
+              - --worker
+          vars:
+            endpoint_pattern: "{{ hostvars[control_node].private_ip_address | regex_escape }}:25000/[0-9a-f/]+"
+          changed_when: true
+          no_log: true
+
+        - name: Wait for worker registration
+          ansible.builtin.command: "microk8s kubectl get node {{ ansible_facts.hostname }}"
+          delegate_to: "{{ control_node }}"
+          register: registered
+          until: registered.rc == 0
+          retries: 30
+          delay: 5
+          changed_when: false
+
+- name: Configure Kubernetes add-ons and Argo CD
+  hosts: control
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Enable cluster add-ons
+      ansible.builtin.command: "microk8s enable {{ item }}"
+      loop: [dns, hostpath-storage, ingress, metrics-server]
+      register: addon
+      changed_when: "'already enabled' not in (addon.stdout | lower)"
+
+    - name: Wait for all nodes to be Ready
+      ansible.builtin.command: microk8s kubectl wait nodes --all --for=condition=Ready --timeout=300s
+      changed_when: false
+
+    - name: Read the Traefik DaemonSet
+      ansible.builtin.command: microk8s kubectl -n ingress get daemonset traefik -o json
+      register: traefik_daemonset
+      changed_when: false
+
+    - name: Publish the Elastic IP served by the Traefik host ports
+      vars:
+        containers: "{{ (traefik_daemonset.stdout | from_json).spec.template.spec.containers }}"
+        existing_args: "{{ (containers | selectattr('name', 'eq', 'traefik') | first).args }}"
+        endpoint_pattern: '^--providers\.kubernetesingress\.ingressendpoint\.(publishedservice|ip)='
+        endpoint_arg: "--providers.kubernetesingress.ingressendpoint.ip={{ public_ip_address }}"
+        desired_args: "{{ (existing_args | reject('match', endpoint_pattern) | list) + [endpoint_arg] }}"
+        existing_rollout: "{{ (traefik_daemonset.stdout | from_json).spec.updateStrategy.rollingUpdate }}"
+        desired_rollout: {maxSurge: 0, maxUnavailable: 1}
+        patch:
+          spec:
+            updateStrategy:
+              type: RollingUpdate
+              rollingUpdate: "{{ desired_rollout }}"
+            template:
+              spec:
+                containers:
+                  - name: traefik
+                    args: "{{ desired_args }}"
+      ansible.builtin.command:
+        argv: [microk8s, kubectl, -n, ingress, patch, daemonset, traefik, '--type=strategic', --patch, '{{ patch | to_json }}']
+      # A replacement Traefik pod needs the old pod to release its host ports.
+      when: existing_args != desired_args or existing_rollout != desired_rollout
+      changed_when: true
+
+    - name: Wait for Traefik to serve the configured ingress
+      ansible.builtin.command: microk8s kubectl -n ingress rollout status daemonset/traefik --timeout=180s
+      changed_when: false
+
+    - name: Create the Argo CD namespace
+      ansible.builtin.shell: |
+        set -o pipefail
+        microk8s kubectl create namespace argocd --dry-run=client -o yaml | microk8s kubectl apply -f -
+      args:
+        executable: /bin/bash
+      register: argocd_namespace
+      changed_when: "'created' in argocd_namespace.stdout"
+
+    - name: Install Argo CD from a versioned upstream manifest
+      ansible.builtin.command: >-
+        microk8s kubectl apply -n argocd --server-side --force-conflicts
+        -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.4/manifests/install.yaml
+      register: argocd_install
+      changed_when: "'serverside-applied' in argocd_install.stdout"
+
+    - name: Wait for the Argo CD API
+      ansible.builtin.command: microk8s kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
+      changed_when: false

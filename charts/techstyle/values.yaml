@@ -1,0 +1,25 @@
+image:
+  repository: ghcr.io/itcne25/techstyle
+  tag: ""
+  pullSecrets: []
+
+replicaCount: 1
+existingSecret: techstyle-runtime
+
+ingress:
+  enabled: false
+  className: public
+  host: ""
+  tlsSecret: ""
+
+postgres:
+  image: postgres:17-alpine
+  storageClass: microk8s-hostpath
+  storage: 2Gi
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: '1', memory: 512Mi}
+
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {cpu: '1', memory: 512Mi}

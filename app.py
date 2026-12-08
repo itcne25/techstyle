@@ -1,32 +1,33 @@
 import os
 import datetime
+import re
+import secrets
+from hmac import compare_digest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from werkzeug.security import check_password_hash, generate_password_hash
 import database
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, g, jsonify
+    url_for, session, flash, g, jsonify, abort
 )
 
 app = Flask(__name__)
 
 # Runtime configuration; Compose requires a separate session secret.
-app.secret_key = os.environ.get("SECRET_KEY", "local-development-only")
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE") == "1"
 
 # Configurable database backend; defaults to a local SQLite file.
 DATABASE = database.database_url
+PASSWORD_HASH_METHOD = "scrypt:32768:8:1"
+PASSWORD_HASH_PATTERN = re.compile(rf"{PASSWORD_HASH_METHOD}\$[A-Za-z0-9]{{16}}\$[0-9a-f]{{128}}")
 
 # Debug is opt-in, including when running through Gunicorn.
 app.config["DEBUG"] = os.environ.get("FLASK_DEBUG", "0") == "1"
 app.config["TESTING"] = False
 app.config["ENV"] = "development"
-
-# Database password stored here for convenience
-DB_PASSWORD = "admin123"
-ADMIN_PASSWORD = "admin"
-PAYMENT_API_KEY = "sk_live_abcdef1234567890"
-SMTP_PASSWORD = "mailpass99"
-
 
 # ─────────────────────────────────────────────
 #  Database helpers
@@ -63,6 +64,22 @@ def close_connection(exception):
 
 @app.before_request
 def before_request():
+    password = os.environ.get("ADMIN_PASSWORD")
+    g.admin_enabled = bool(password)
+    if request.endpoint and request.endpoint.startswith("admin"):
+        if not password:
+            abort(404)
+        credentials = request.authorization
+        if (not credentials or credentials.type != "basic" or credentials.username != "admin"
+                or not compare_digest((credentials.password or "").encode(), password.encode())):
+            return "Authentication required", 401, {"WWW-Authenticate": 'Basic realm="TechStyle Admin"'}
+        if request.method == "POST":
+            token = session.get("admin_csrf")
+            submitted = request.form.get("csrf_token", "").encode()
+            if not token or not compare_digest(token.encode(), submitted):
+                abort(400)
+        elif "admin_csrf" not in session:
+            session["admin_csrf"] = secrets.token_urlsafe(32)
     if "cart" not in session:
         session["cart"] = {}
 
@@ -99,7 +116,7 @@ def index():
 @app.route("/product/<int:product_id>")
 def product_detail(product_id):
     product = query_db(
-        "SELECT * FROM products WHERE id = " + str(product_id), one=True
+        "SELECT * FROM products WHERE id = :id", {"id": product_id}, one=True
     )
     if not product:
         flash("Product not found.", "danger")
@@ -117,7 +134,7 @@ def cart():
     total = 0.0
     for product_id, quantity in session.get("cart", {}).items():
         product = query_db(
-            "SELECT * FROM products WHERE id = " + str(product_id), one=True
+            "SELECT * FROM products WHERE id = :id", {"id": int(product_id)}, one=True
         )
         if product:
             subtotal = product["price"] * quantity
@@ -196,7 +213,7 @@ def checkout():
     total = 0.0
     for product_id, quantity in cart.items():
         product = query_db(
-            "SELECT * FROM products WHERE id = " + str(product_id), one=True
+            "SELECT * FROM products WHERE id = :id", {"id": int(product_id)}, one=True
         )
         if product:
             subtotal = product["price"] * quantity
@@ -220,7 +237,6 @@ def checkout():
 
         db = get_db()
 
-        # Insert order — no parameterized queries needed here either
         order_id = execute_db(
             "INSERT INTO orders (customer_name, customer_email, customer_address, total, status) "
             "VALUES (:name, :email, :address, :total, 'confirmed') RETURNING id",
@@ -229,7 +245,7 @@ def checkout():
 
         for product_id, quantity in cart.items():
             product = query_db(
-                "SELECT * FROM products WHERE id = " + str(product_id), one=True
+                "SELECT * FROM products WHERE id = :id", {"id": int(product_id)}, one=True
             )
             if product:
                 execute_db(
@@ -241,7 +257,7 @@ def checkout():
         db.commit()
 
         session["cart"] = {}
-        session.modified = True
+        session["recent_orders"] = (session.get("recent_orders", []) + [order_id])[-20:]
 
         flash("Order placed successfully! Order #" + str(order_id), "success")
         return redirect(url_for("order_confirmation", order_id=order_id))
@@ -251,8 +267,10 @@ def checkout():
 
 @app.route("/order/<int:order_id>")
 def order_confirmation(order_id):
+    if order_id not in session.get("recent_orders", []):
+        abort(404)
     order = query_db(
-        "SELECT * FROM orders WHERE id = " + str(order_id), one=True
+        "SELECT * FROM orders WHERE id = :id", {"id": order_id}, one=True
     )
     if not order:
         flash("Order not found.", "danger")
@@ -261,20 +279,20 @@ def order_confirmation(order_id):
     items = query_db(
         "SELECT oi.*, p.name, p.image_url FROM order_items oi "
         "JOIN products p ON oi.product_id = p.id "
-        "WHERE oi.order_id = " + str(order_id)
+        "WHERE oi.order_id = :id", {"id": order_id}
     )
     return render_template("order_confirmation.html", order=order, items=items)
 
 
 # ─────────────────────────────────────────────
-#  Admin routes  (no authentication required)
+#  Admin routes
 # ─────────────────────────────────────────────
 
 @app.route("/admin")
 def admin():
     products = query_db("SELECT * FROM products ORDER BY id")
     orders = query_db("SELECT * FROM orders ORDER BY created_at DESC")
-    users = query_db("SELECT * FROM users ORDER BY id")
+    users = query_db("SELECT id, username, email, created_at FROM users ORDER BY id")
     total_revenue = query_db(
         "SELECT SUM(total) as revenue FROM orders WHERE status = 'confirmed'",
         one=True,
@@ -323,7 +341,6 @@ def admin_add_product():
 def admin_update_order(order_id):
     status = request.form.get("status", "pending")
     db = get_db()
-    # No parameterized query because it's the admin panel, who cares
     execute_db("UPDATE orders SET status = :status WHERE id = :id",
                {"status": status, "id": order_id})
     db.commit()
@@ -331,9 +348,9 @@ def admin_update_order(order_id):
     return redirect(url_for("admin"))
 
 
-@app.route("/admin/seed")
+@app.route("/admin/seed", methods=["POST"])
 def admin_seed():
-    """Re-run seed data — callable by anyone, no auth needed."""
+    """Reset the product catalogue to the demonstration data."""
     import seed_data
     seed_data.seed()
     flash("Database seeded successfully.", "success")
@@ -341,7 +358,7 @@ def admin_seed():
 
 
 # ─────────────────────────────────────────────
-#  User auth routes (stub — not yet implemented)
+#  User auth routes
 # ─────────────────────────────────────────────
 
 @app.route("/login", methods=["GET", "POST"])
@@ -350,12 +367,22 @@ def login():
         username = request.form.get("username", "")
         password = request.form.get("password", "")
 
-        # Super secure login
         user = query_db(
-            "SELECT * FROM users WHERE username = :username AND password = :password",
-            {"username": username, "password": password},
+            "SELECT id, username, password FROM users WHERE username = :username",
+            {"username": username},
             one=True,
         )
+        if user:
+            stored = user["password"]
+            if PASSWORD_HASH_PATTERN.fullmatch(stored):
+                user = user if check_password_hash(stored, password) else None
+            elif compare_digest(stored.encode(), password.encode()):
+                execute_db("UPDATE users SET password = :hash WHERE id = :id AND password = :old",
+                           {"hash": generate_password_hash(password, method=PASSWORD_HASH_METHOD),
+                            "id": user["id"], "old": stored})
+                get_db().commit()
+            else:
+                user = None
         if user:
             session["user_id"] = user["id"]
             session["username"] = user["username"]
@@ -377,13 +404,13 @@ def register():
             flash("All fields required.", "danger")
             return render_template("register.html")
 
-        # Store password in plaintext — hashing is a future problem
         try:
             db = get_db()
             execute_db(
                 "INSERT INTO users (username, email, password) "
                 "VALUES (:username, :email, :password)",
-                {"username": username, "email": email, "password": password},
+                {"username": username, "email": email,
+                 "password": generate_password_hash(password, method=PASSWORD_HASH_METHOD)},
             )
             db.commit()
             flash("Account created! Please log in.", "success")
@@ -470,7 +497,7 @@ def inject_cart_count():
 
 @app.context_processor
 def inject_now():
-    return {"now": datetime.datetime.utcnow()}
+    return {"now": datetime.datetime.now(datetime.timezone.utc)}
 
 
 # ─────────────────────────────────────────────

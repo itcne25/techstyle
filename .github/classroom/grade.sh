@@ -151,7 +151,7 @@ solution_for_id() {
       echo "Erstelle Dockerfile mit FROM, RUN, CMD Anweisungen"
       ;;
     security-scan)
-      echo "Integriere Security-Scan (Snyk, Trivy) im Workflow"
+      echo "Integriere einen Security-Scan im Workflow"
       ;;
     k8s-manifests)
       echo "Erstelle k8s/deployment.yaml mit Kubernetes-Manifesten"
@@ -168,20 +168,11 @@ solution_for_id() {
     security-trigger)
       echo "Trigger ergänzen: on: push (main) und pull_request"
       ;;
-    snyk-token)
-      echo "Snyk-Token als GitHub Secret SNYK_TOKEN hinterlegen und als \${{ secrets.SNYK_TOKEN }} referenzieren"
-      ;;
-    snyk-sca)
-      echo "Dependency-Scanning ergänzen: 'snyk test' bzw. die snyk/actions-Action"
-      ;;
-    snyk-sast)
-      echo "Statische Code-Analyse ergänzen: 'snyk code test'"
-      ;;
     severity-threshold)
       echo "Severity-Threshold setzen, z. B. --severity-threshold=high"
       ;;
     sarif-upload)
-      echo "SARIF-Datei von Snyk erzeugen und mit github/codeql-action/upload-sarif hochladen"
+      echo "SARIF-Datei des Scanners mit github/codeql-action/upload-sarif hochladen"
       ;;
     security-doc)
       echo "Erstelle SECURITY.md mit den gefundenen Schwachstellen, Massnahmen und Behebungsplan (mind. 100 Wörter)"
