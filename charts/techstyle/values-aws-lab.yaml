@@ -1,7 +1,7 @@
 # GitOps demo in the AWS Learner Lab. The ECR pull secret is managed in-cluster.
 image:
   repository: 247654908662.dkr.ecr.us-east-1.amazonaws.com/techstyle-k8s
-  tag: sha-c4a0bbef0ef2155c9361fa1dc01a783cb0845860
+  tag: sha-7a7f364f3a53533c9fc13440c59a88ce4c79bf6d
   pullSecrets:
     - name: techstyle-ecr
 ingress:
