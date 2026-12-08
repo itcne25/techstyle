@@ -19,8 +19,8 @@ Der Workflow `.github/workflows/deploy-aws.yml` verknüpft die Jobs mit `needs`.
 ## Einmalige Einrichtung im Learner Lab
 
 1. Lab starten, Region `us-east-1` wählen. Das private ECR-Repository `ts/prod-images` ist bereits angelegt.
-2. Die vorhandene EC2 `techstyle-ec2` (`t3.small`) hat die öffentliche IPv4-Adresse `13.218.35.147` und verwendet das Key Pair `labuser`. Das User Data enthält `scripts/ec2-user-data.sh`. Der lokale Schlüssel `labuser.pem` wurde anhand seines öffentlichen Fingerabdrucks mit dem AWS-Key-Pair abgeglichen. Docker und Compose wurden per SSH geprüft: `ssh -i <PFAD-ZU-labuser.pem> ubuntu@13.218.35.147 docker compose version`.
-3. Security Group `launch-wizard-1` für diese Übung: eingehend TCP 80 von `0.0.0.0/0` für den öffentlichen Shop. Der Deploy-Workflow ermittelt die Security Group der laufenden EC2 über ihre öffentliche IPv4-Adresse und öffnet TCP 22 nur für die aktuelle GitHub-Runner-IP; nach dem Deploy wird diese Regel wieder entfernt. Die AWS-Zugangsdaten benötigen deshalb `ec2:DescribeInstances`, `ec2:AuthorizeSecurityGroupIngress` und `ec2:RevokeSecurityGroupIngress`. Eingehend weder 5001 noch 5432 öffnen: Docker veröffentlicht nur Port 80, PostgreSQL bleibt intern. Für diesen HTTP-Stack ist kein eingehender Port 443 nötig. Ausgehend kann die Standardregel für den Download von Paketen und Images bestehen bleiben.
+2. Die EC2-Instanz `techstyle-ec2` (`t3.small`) verwendet das Key Pair `labuser`. Das User Data enthält `scripts/ec2-user-data.sh`. Der lokale Schlüssel `labuser.pem` wurde anhand seines öffentlichen Fingerabdrucks mit dem AWS-Key-Pair abgeglichen. Docker und Compose wurden per SSH geprüft. Der Deploy-Workflow ermittelt die aktuelle öffentliche IPv4-Adresse anhand des EC2-Tags `Name=techstyle-ec2`; eine IP-Änderung muss nicht in GitHub-Secrets nachgetragen werden.
+3. Die Security Group der Instanz muss eingehend TCP 80 von `0.0.0.0/0` für den öffentlichen Shop erlauben. Der Deploy-Workflow ermittelt die Security Group der laufenden EC2 und öffnet TCP 22 nur für die aktuelle GitHub-Runner-IP; nach dem Deploy wird diese Regel wieder entfernt. Die AWS-Zugangsdaten benötigen deshalb `ec2:DescribeInstances`, `ec2:AuthorizeSecurityGroupIngress` und `ec2:RevokeSecurityGroupIngress`. Eingehend weder 5001 noch 5432 öffnen: Docker veröffentlicht nur Port 80, PostgreSQL bleibt intern. Für diesen HTTP-Stack ist kein eingehender Port 443 nötig. Ausgehend kann die Standardregel für den Download von Paketen und Images bestehen bleiben.
 4. In **GitHub → Settings → Secrets and variables → Actions** diese Repository-Secrets setzen:
 
 | Secret | Inhalt |
@@ -28,9 +28,8 @@ Der Workflow `.github/workflows/deploy-aws.yml` verknüpft die Jobs mit `needs`.
 | `AWS_ACCESS_KEY_ID` | Learner-Lab-Zugangsdaten aus AWS Details |
 | `AWS_SECRET_ACCESS_KEY` | Learner-Lab-Zugangsdaten aus AWS Details |
 | `AWS_SESSION_TOKEN` | Learner-Lab-Session-Token |
-| `EC2_HOST` | Aktuelle öffentliche IPv4-Adresse der Instanz, ohne `http://`; derzeit `13.218.35.147` |
 | `EC2_SSH_PRIVATE_KEY` | Vollständiger Inhalt der geprüften privaten Datei `labuser.pem` zum Key Pair `labuser` |
-| `EC2_KNOWN_HOSTS` | Verifizierter Hostschlüssel als Zeile `<IP> ssh-ed25519 <öffentlicher Schlüssel>` |
+| `EC2_KNOWN_HOSTS` | Verifizierter Hostschlüssel als Zeile `<bisherige-IP> ssh-ed25519 <öffentlicher Schlüssel>`; der Workflow setzt die aktuelle IP für SSH ein |
 | `POSTGRES_PASSWORD` | Einmalig erzeugter Hexwert mit 64 Zeichen |
 | `SECRET_KEY` | Ein anderer Hexwert mit 64 Zeichen für Flask-Sessions |
 
@@ -38,9 +37,9 @@ Die zwei Hexwerte erzeugt man jeweils mit `python -c "import secrets; print(secr
 
 ## Bedienung und Prüfung
 
-Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und die Secrets. Die Anwendungstests und der Compose-Smoke-Test müssen vor der Image-Veröffentlichung erfolgreich sein. Der Deploy-Job meldet GitHub die Umgebung `production` für die DORA-Auswertung. Nach einem grünen Lauf `http://<EC2_HOST>/` und `http://<EC2_HOST>/healthz` öffnen und das Image mit dem SHA-Tag im ECR-Repository prüfen.
+Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und die Secrets. Die Anwendungstests und der Compose-Smoke-Test müssen vor der Image-Veröffentlichung erfolgreich sein. Der Deploy-Job meldet GitHub die Umgebung `production` für die DORA-Auswertung. Nach einem grünen Lauf `http://<aktuelle-EC2-IP>/` und `http://<aktuelle-EC2-IP>/healthz` öffnen und das Image mit dem SHA-Tag im ECR-Repository prüfen.
 
-Bei einer neuen Lab-Session die drei `AWS_*`-Secrets erneuern. Falls die Instanz eine neue IP hat, `EC2_HOST` und die IP in `EC2_KNOWN_HOSTS` aktualisieren. Die SSH- und Datenbank-Secrets bleiben nur gültig, solange Instanz, Key Pair und Datenbank-Volume dieselben sind. Für Logs: `ssh -i <PFAD-ZU-labuser.pem> ubuntu@<EC2_HOST>` und danach `cd ~/techstyle && docker compose --env-file .env -f docker-compose.prod.yml logs --tail 50 web`. Den Zustand zeigt derselbe Befehl mit `ps` statt `logs --tail 50 web`.
+Bei einer neuen Lab-Session die drei `AWS_*`-Secrets erneuern. Eine neue öffentliche IP wird anhand des Instanz-Tags automatisch gefunden. Bei einem Austausch der EC2-Instanz müssen der SSH-Schlüssel und der verifizierte Inhalt von `EC2_KNOWN_HOSTS` zum neuen Host passen. Die Datenbank-Secrets bleiben nur gültig, solange Instanz und Datenbank-Volume dieselben sind. Für Logs: `ssh -i <PFAD-ZU-labuser.pem> ubuntu@<aktuelle-EC2-IP>` und danach `cd ~/techstyle && docker compose --env-file .env -f docker-compose.prod.yml logs --tail 50 web`. Den Zustand zeigt derselbe Befehl mit `ps` statt `logs --tail 50 web`.
 
 Für ein Rollback den erfolgreichen Workflowlauf eines älteren Commits in GitHub Actions mit **Re-run all jobs** erneut ausführen. Der SHA dieses Laufs wird in ECR gefunden und das vorhandene Image auf EC2 ausgerollt. Danach Shop und `/healthz` erneut prüfen. Das ist ein Image-Rollback; Datenbankschema und Daten werden dadurch nicht zurückgesetzt. Für spätere Schemaänderungen braucht es einen separaten Migrations- und Rollback-Plan.
 

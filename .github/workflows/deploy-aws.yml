@@ -108,18 +108,22 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
       - name: Allow this runner to reach EC2 over SSH
         id: ssh-access
-        env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
         run: |
           set -euo pipefail
           runner_ip=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
-          group=$(aws ec2 describe-instances \
-            --filters "Name=ip-address,Values=$EC2_HOST" "Name=instance-state-name,Values=running" \
-            --query 'Reservations[0].Instances[0].SecurityGroups[0].GroupId' --output text)
-          if [[ -z "$group" || "$group" == "None" ]]; then
-            echo "::error title=EC2 instance not found::No running EC2 instance has public IP $EC2_HOST"
+          target=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=techstyle-ec2" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[].Instances[].[PublicIpAddress,SecurityGroups[0].GroupId]' --output text)
+          if [[ -z "$target" || "$target" == *$'\n'* ]]; then
+            echo '::error title=EC2 instance not found::Expected exactly one running EC2 instance tagged Name=techstyle-ec2'
             exit 1
           fi
+          read -r EC2_HOST group <<< "$target"
+          if [[ ! "$EC2_HOST" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || ! "$group" =~ ^sg-[[:alnum:]]+$ ]]; then
+            echo '::error title=EC2 instance not ready::The techstyle-ec2 instance must have a public IPv4 address and security group'
+            exit 1
+          fi
+          echo "EC2_HOST=$EC2_HOST" >> "$GITHUB_ENV"
           rule=$(aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp \
             --port 22 --cidr "$runner_ip/32" \
             --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)
@@ -131,7 +135,6 @@ jobs:
           echo "rule=$rule" >> "$GITHUB_OUTPUT"
       - name: Prepare SSH and server configuration
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
           EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -159,12 +162,12 @@ jobs:
           fi
           umask 077
           printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > "$RUNNER_TEMP/techstyle-ssh-key"
-          printf '%s\n' "$EC2_KNOWN_HOSTS" > "$RUNNER_TEMP/techstyle-known-hosts"
+          printf '%s\n' "$EC2_KNOWN_HOSTS" | sed -E "s/^[^[:space:]]+/$EC2_HOST/" \
+            > "$RUNNER_TEMP/techstyle-known-hosts"
           printf 'POSTGRES_PASSWORD=%s\nSECRET_KEY=%s\nTECHSTYLE_IMAGE=%s\n' \
             "$POSTGRES_PASSWORD" "$SECRET_KEY" "$IMAGE" > "$RUNNER_TEMP/techstyle.env"
       - name: Copy Compose configuration and deploy
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
           ECR_REGISTRY: ${{ needs.build.outputs.registry }}
         run: |
           set -euo pipefail
