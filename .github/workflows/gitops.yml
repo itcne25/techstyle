@@ -1,0 +1,35 @@
+name: Kubernetes Configuration
+
+on:
+  push:
+    branches: [main]
+    paths: ['charts/**', 'k8s/**', 'argocd/**', 'monitoring/grafana/**', '.github/workflows/gitops.yml']
+  pull_request:
+    paths: ['charts/**', 'k8s/**', 'argocd/**', 'monitoring/grafana/**', '.github/workflows/gitops.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: 'v4.3.3'
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.36.1'
+      - name: Validate the chart with Ingress enabled
+        run: |
+          helm lint charts/techstyle -f charts/techstyle/values-production.yaml \
+            --set-string image.tag=validation --set-string ingress.host=techstyle.example.test
+          helm template techstyle charts/techstyle -f charts/techstyle/values-production.yaml \
+            --set-string image.tag=validation --set-string ingress.host=techstyle.example.test >/dev/null
+      - name: Check the plain manifest and render the dashboard ConfigMap
+        run: |
+          helm template techstyle charts/techstyle --set-string image.tag=replace-with-published-sha > "$RUNNER_TEMP/techstyle.yaml"
+          diff -u <(tail -n +3 k8s/app-deployment.yaml) "$RUNNER_TEMP/techstyle.yaml"
+          kubectl kustomize monitoring/grafana >/dev/null

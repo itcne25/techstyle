@@ -1,0 +1,3 @@
+bucket = "replace-with-your-versioned-state-bucket"
+key    = "techstyle/kubernetes/terraform.tfstate"
+region = "us-east-1"

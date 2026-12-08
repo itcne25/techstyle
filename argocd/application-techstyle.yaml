@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: techstyle
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/itcne25/techstyle.git
+    targetRevision: main
+    path: charts/techstyle
+    helm:
+      releaseName: techstyle
+      valueFiles: [values-production.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: techstyle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions: [CreateNamespace=true]

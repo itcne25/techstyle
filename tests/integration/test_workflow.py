@@ -1,3 +1,8 @@
+from sqlalchemy import text
+
+import database
+
+
 def test_user_registration_flow(client):
     """Test complete user registration workflow"""
     # Test registration with missing fields returns 200
@@ -21,3 +26,16 @@ def test_user_registration_flow(client):
     })
     assert duplicate.status_code == 200
     assert b"already taken" in duplicate.data
+
+
+def test_legacy_password_is_upgraded_after_login(client):
+    with database.engine.begin() as db:
+        db.execute(text("INSERT INTO users (username, email, password) "
+                        "VALUES ('legacy', 'legacy@example.test', 'scrypt:old-password')"))
+    assert client.post("/login", data={"username": "legacy", "password": "wrong"}).status_code == 200
+    credentials = {"username": "legacy", "password": "scrypt:old-password"}
+    assert client.post("/login", data=credentials).status_code == 302
+    with database.engine.connect() as db:
+        stored = db.execute(text("SELECT password FROM users WHERE username = 'legacy'")).scalar_one()
+    assert stored.startswith("scrypt:32768:8:1$")
+    assert client.post("/login", data=credentials).status_code == 302

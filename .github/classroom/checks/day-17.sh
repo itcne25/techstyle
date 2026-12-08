@@ -1,24 +1,9 @@
 #!/bin/bash
 source .github/classroom/grade.sh
 
-echo "🔍 Prüfe Abnahmekriterien für Tag 17 — Infrastructure as Code (Terraform)"
-echo ""
-
-check_directory_exists \
-  "ci-workflow" \
-  "Terraform-Verzeichnis existiert" \
-  "terraform|infrastructure|iac"
-
-check_file_contains \
-  "ci-workflow" \
-  "Terraform-Konfiguration vorhanden" \
-  "terraform/*.tf|infrastructure/*.tf" \
-  "resource|provider|variable|output"
-
-check_file_contains \
-  "ci-workflow" \
-  "Backend-Konfiguration für Terraform State" \
-  "terraform/backend.tf|terraform/*.tf" \
-  "backend|s3|remote|state"
+echo "🔍 Prüfe Tag 17 — Konsolidierung und Retrospektive"
+check_file_contains "deploy-doc" "Projektlücken dokumentiert" "docs/PROJECT_AUDIT_DAYS_01_12.md" "Rückstände"
+check_file_exists "deploy-doc" "Team-Retro vorbereitet" "docs/RETRO_TAG_17.md"
+check_file_contains "deploy-doc" "DORA-Massnahme vorgeschlagen" "DORA.md" "Vorschlag für die Retro"
 
 summary 17

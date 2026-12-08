@@ -1,0 +1,26 @@
+name: Vorfall (Incident)
+description: Eine Auslieferung hat in Produktion einen Eingriff erforderlich gemacht.
+title: 'Vorfall: '
+labels: [incident]
+body:
+  - type: input
+    id: deployment
+    attributes:
+      label: Betroffenes Deployment (Commit-SHA)
+      description: Die SHA oder mindestens die ersten sieben Zeichen des betroffenen Deployments.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Auswirkung
+      description: Was sehen Kundinnen und Kunden und seit wann?
+    validations:
+      required: true
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: Sofortmassnahme und Wiederherstellung
+      description: Mit «Fixes #Nummer» im Hotfix-Commit verknüpfen und nach der Wiederherstellung schliessen.
+    validations:
+      required: true

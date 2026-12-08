@@ -1,0 +1,6 @@
+# Set the published SHA tag and EC2 Ingress hostname before the first sync.
+image:
+  tag: ""
+ingress:
+  enabled: true
+  host: ""

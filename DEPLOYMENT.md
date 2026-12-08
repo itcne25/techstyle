@@ -38,7 +38,7 @@ Die zwei Hexwerte erzeugt man jeweils mit `python -c "import secrets; print(secr
 
 ## Bedienung und Prüfung
 
-Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der erste Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und alle Secrets. Nach einem grünen Lauf `http://<EC2_HOST>/` und `http://<EC2_HOST>/healthz` öffnen. Das Image mit dem SHA-Tag im ECR-Repository prüfen. Eine sichtbare Änderung an `templates/index.html` und ein weiterer Push zeigen, dass das Deployment ohne SSH-Handarbeit funktioniert.
+Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und die Secrets. Das neue Security-Gate prüft mit `SNYK_TOKEN` Abhängigkeiten und Quellcode vor der Veröffentlichung. Der Deploy-Job meldet GitHub die Umgebung `production` für die DORA-Auswertung. Nach einem grünen Lauf `http://<EC2_HOST>/` und `http://<EC2_HOST>/healthz` öffnen und das Image mit dem SHA-Tag im ECR-Repository prüfen.
 
 Bei einer neuen Lab-Session die drei `AWS_*`-Secrets erneuern. Falls die Instanz eine neue IP hat, `EC2_HOST` und die IP in `EC2_KNOWN_HOSTS` aktualisieren. Die SSH- und Datenbank-Secrets bleiben nur gültig, solange Instanz, Key Pair und Datenbank-Volume dieselben sind. Für Logs: `ssh -i <PFAD-ZU-labuser.pem> ubuntu@<EC2_HOST>` und danach `cd ~/techstyle && docker compose --env-file .env -f docker-compose.prod.yml logs --tail 50 web`. Den Zustand zeigt derselbe Befehl mit `ps` statt `logs --tail 50 web`.
 
@@ -50,6 +50,7 @@ Die Angaben stammen aus den GitHub-Actions-Läufen und den Prüfungen auf EC2.
 
 - Erster grüner Workflowlauf: [Versuch 3 des Commits `f822899`](https://github.com/itcne25/techstyle/actions/runs/40673898995).
 - Zweiter grüner Workflowlauf nach sichtbarer Änderung: [Commit `9d260c1`](https://github.com/itcne25/techstyle/actions/runs/40686928216). Vorher fehlte die Überschrift „TechStyle Collection“, danach war sie auf EC2 sichtbar.
+- Dritter erfolgreicher Lauf laut GitHub-API: [Commit `46c7180`](https://github.com/itcne25/techstyle/actions/runs/40689342120).
 - ECR-Image-URI des zweiten Laufs: `524744059708.dkr.ecr.us-east-1.amazonaws.com/ts/prod-images:9d260c1efbb7810ec06dac8eab669bfcbe3b4e9b`.
 - Shop-URL: <http://13.218.35.147/>; der Shop wurde im Browser geöffnet. `/healthz` antwortete auf EC2 mit `{"status":"ok"}`. Der öffentliche Healthcheck des GitHub-Workflows war erfolgreich.
 - Rollback auf `f822899`: **bewusst nicht getestet**; hierfür wird kein erfolgreicher Nachweis beansprucht.

@@ -1,0 +1,110 @@
+name: AWS Kubernetes Infrastructure
+
+on:
+  pull_request:
+    paths: ['terraform/**', 'ansible/**', 'scripts/ec2_known_hosts.py', '.github/workflows/terraform.yml']
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the plan and configure MicroK8s and Argo CD
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: techstyle-k8s-infra
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+      - run: terraform -chdir=terraform fmt -check
+      - run: terraform -chdir=terraform init -backend=false
+      - run: terraform -chdir=terraform validate
+      - run: pipx run --spec 'ansible-core>=2.19,<2.20' ansible-playbook -i localhost, --syntax-check ansible/cluster.yml
+
+  provision:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      AWS_REGION: ${{ vars.K8S_AWS_REGION || 'us-east-1' }}
+      TF_VAR_aws_region: ${{ vars.K8S_AWS_REGION || 'us-east-1' }}
+      TF_VAR_operator_cidr: ${{ vars.K8S_OPERATOR_CIDR }}
+      TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_REGION: ${{ vars.TF_STATE_REGION || vars.K8S_AWS_REGION || 'us-east-1' }}
+      K8S_AMI_ID: ${{ vars.K8S_AMI_ID }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Initialise remote state and plan
+        run: |
+          set -euo pipefail
+          : "${TF_STATE_BUCKET:?Set the TF_STATE_BUCKET repository variable}"
+          if [[ -n "$K8S_AMI_ID" ]]; then export TF_VAR_ubuntu_ami_id="$K8S_AMI_ID"; fi
+          terraform -chdir=terraform init \
+            -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="region=$TF_STATE_REGION" \
+            -backend-config='key=techstyle/kubernetes/terraform.tfstate'
+          terraform -chdir=terraform plan -input=false -out="$RUNNER_TEMP/cluster.tfplan"
+      - name: Apply saved plan
+        if: inputs.apply
+        run: terraform -chdir=terraform apply -input=false "$RUNNER_TEMP/cluster.tfplan"
+      - name: Allow this runner to reach SSH during configuration
+        if: inputs.apply
+        id: ssh
+        run: |
+          set -euo pipefail
+          runner_ip=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
+          if [[ "$runner_ip/32" == "$TF_VAR_operator_cidr" ]]; then exit 0; fi
+          group=$(terraform -chdir=terraform output -raw security_group_id)
+          rule=$(aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp \
+            --port 22 --cidr "$runner_ip/32" --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)
+          echo "group=$group" >> "$GITHUB_OUTPUT"
+          echo "rule=$rule" >> "$GITHUB_OUTPUT"
+      - name: Pin EC2 host keys
+        if: inputs.apply
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          terraform -chdir=terraform output -json nodes | python scripts/ec2_known_hosts.py > "$HOME/.ssh/known_hosts"
+      - name: Configure cluster discovered by the EC2 inventory
+        if: inputs.apply
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${SSH_PRIVATE_KEY:?Set the SSH_PRIVATE_KEY repository secret}"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/techstyle-key"
+          [[ "$AWS_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]+$ ]]
+          sed "s/^regions:.*/regions: [$AWS_REGION]/" ansible/inventory.aws_ec2.yml > "$RUNNER_TEMP/inventory.aws_ec2.yml"
+          python -m pip install 'ansible-core>=2.19,<2.20' boto3
+          ansible-galaxy collection install -r ansible/requirements.yml
+          ansible-inventory -i "$RUNNER_TEMP/inventory.aws_ec2.yml" --graph
+          ansible-playbook -i "$RUNNER_TEMP/inventory.aws_ec2.yml" --private-key "$RUNNER_TEMP/techstyle-key" ansible/cluster.yml
+      - name: Revoke runner-only SSH access
+        if: ${{ always() && steps.ssh.outputs.rule != '' }}
+        env:
+          GROUP: ${{ steps.ssh.outputs.group }}
+          RULE: ${{ steps.ssh.outputs.rule }}
+        run: aws ec2 revoke-security-group-ingress --group-id "$GROUP" --security-group-rule-ids "$RULE"
