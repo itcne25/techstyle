@@ -182,8 +182,11 @@ PRODUCTS = [
 
 def seed(reset=True):
     """Explicit seed resets products; --if-empty preserves data on restarts."""
-    database.init_db()
     with database.engine.begin() as db:
+        if db.dialect.name == "postgresql":
+            # Serialize schema setup and seeding across overlapping web rollouts.
+            db.exec_driver_sql("SELECT pg_advisory_xact_lock(1398036812)")
+        database.metadata.create_all(db)
         if not reset and db.execute(select(database.products.c.id).limit(1)).first():
             print("Products already exist; seed skipped.")
             return
