@@ -38,7 +38,7 @@ Die zwei Hexwerte erzeugt man jeweils mit `python -c "import secrets; print(secr
 
 ## Bedienung und Prüfung
 
-Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und die Secrets. Das neue Security-Gate prüft mit `SNYK_TOKEN` Abhängigkeiten und Quellcode vor der Veröffentlichung. Der Deploy-Job meldet GitHub die Umgebung `production` für die DORA-Auswertung. Nach einem grünen Lauf `http://<EC2_HOST>/` und `http://<EC2_HOST>/healthz` öffnen und das Image mit dem SHA-Tag im ECR-Repository prüfen.
+Ein Push auf `main` startet den Workflow **Tag 14 - Deployment auf AWS**. Der Lauf benötigt die fertige EC2-Instanz, das ECR-Repository und die Secrets. Die Anwendungstests und der Compose-Smoke-Test müssen vor der Image-Veröffentlichung erfolgreich sein. Der Deploy-Job meldet GitHub die Umgebung `production` für die DORA-Auswertung. Nach einem grünen Lauf `http://<EC2_HOST>/` und `http://<EC2_HOST>/healthz` öffnen und das Image mit dem SHA-Tag im ECR-Repository prüfen.
 
 Bei einer neuen Lab-Session die drei `AWS_*`-Secrets erneuern. Falls die Instanz eine neue IP hat, `EC2_HOST` und die IP in `EC2_KNOWN_HOSTS` aktualisieren. Die SSH- und Datenbank-Secrets bleiben nur gültig, solange Instanz, Key Pair und Datenbank-Volume dieselben sind. Für Logs: `ssh -i <PFAD-ZU-labuser.pem> ubuntu@<EC2_HOST>` und danach `cd ~/techstyle && docker compose --env-file .env -f docker-compose.prod.yml logs --tail 50 web`. Den Zustand zeigt derselbe Befehl mit `ps` statt `logs --tail 50 web`.
 

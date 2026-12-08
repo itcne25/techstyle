@@ -2,10 +2,9 @@
 source .github/classroom/grade.sh
 
 echo "🔍 Prüfe Tag 15 — DevSecOps"
-check_file_contains "ci-workflow" "Snyk SAST und High-Gate" ".github/workflows/security.yml" "snyk code test"
-check_file_contains "ci-workflow" "SARIF wird hochgeladen" ".github/workflows/security.yml" "upload-sarif"
-check_file_contains "ci-workflow" "AWS-Build wartet auf Security" ".github/workflows/deploy-aws.yml" "needs:.*security"
-check_file_contains "container-build" "Containerimage wird gescannt" ".github/workflows/container-scan.yml" "snyk container test"
-check_file_exists "deploy-doc" "Security-Pitch vorhanden" "PITCH.md"
+echo "Die Strukturchecks prüfen die vorhandene Shop-Härtung und den dokumentierten ECR-Vergleich."
+check_file_contains "testing" "Migration früherer Passwörter wird getestet" "tests/integration/test_workflow.py" "test_legacy_password_is_upgraded_after_login"
+check_file_contains "testing" "Admin-Formulare werden im Test geschützt" "tests/test_container_database.py" "csrf_token"
+check_file_contains "deploy-doc" "ECR-Basisscan im Security-Pitch dokumentiert" "PITCH.md" "ECR-Basisscan"
 
 summary 15

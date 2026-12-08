@@ -45,7 +45,7 @@ Quelle [AWS-Deployment-Nachweise](DEPLOYMENT.md#nachweise)
 
 **EC2-Pfad** · Git → Tests → ECR → Compose auf AWS EC2 → Healthcheck
 
-**GitOps-Pfad** · Git → Tests und Security-Gate → GHCR → Image-SHA in Helm-Values → Argo CD → MicroK8s auf EC2
+**GitOps-Pfad** · Git → Tests → Registry → Image-SHA in Helm-Values → Argo CD → MicroK8s auf EC2
 
 Terraform erstellt die AWS-Ressourcen. Ansible installiert und konfiguriert den Cluster. Prometheus und Grafana zeigen die Hostmetriken.
 
@@ -55,11 +55,11 @@ Im AWS Learner Lab lief der Shop mit drei MicroK8s-Nodes, Ingress über die Elas
 
 # Security im Lieferprozess
 
-- Die Pipeline verwendet Snyk für Abhängigkeiten, Quellcode und Containerimage.
-- High- und Critical-Findings aus SCA und SAST blockieren die Image-Veröffentlichung.
+- Unit- und Integrationstests laufen vor dem Image-Build.
+- Der Compose-Smoke-Test prüft Checkout und Datenbankpersistenz vor der Image-Veröffentlichung.
 - Der Shop schützt Bestellbestätigungen, Admin-Aktionen und gespeicherte Passwörter. Die lokalen Tests belegen diese Änderungen.
 
-**ECR-Vergleich:** 13 High-Findings im Debian-Image, leere Ergebnisliste für den Alpine-Kandidaten. Snyk-Scan und Finding-basierter Gate-Nachweis benötigen ein gültiges Token.
+Der ECR-Basisscan meldete 13 High-Findings für das Debian-Image und keine Findings für den Alpine-Kandidaten. Der Vergleich umfasst Systempakete.
 
 ---
 

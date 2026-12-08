@@ -8,7 +8,6 @@ TechStyle ist ein Flask-Demoshop für das TBZ-DevOps-Projekt. Die übernommene T
 - `Dockerfile`, `docker-compose.yml`: lokaler Stack mit Flask/Gunicorn und PostgreSQL.
 - `docker-compose.prod.yml`, `.github/workflows/deploy-aws.yml`: Deployment nach ECR und EC2 bei Push auf `main`.
 - `tests/`, `.github/workflows/ci.yml`: Anwendungstests, Linting und Paket-Build.
-- `.github/workflows/security.yml`, `.github/workflows/container-scan.yml`: Snyk-Prüfungen für Abhängigkeiten, Quellcode und Containerimage.
 - `terraform/`, `ansible/`, `charts/techstyle/`, `argocd/`: AWS-Cluster und GitOps-Konfiguration.
 - `.github/classroom/`: übernommene Kurschecks; sie sind keine vollständige Abnahme des laufenden Cloud-Dienstes.
 

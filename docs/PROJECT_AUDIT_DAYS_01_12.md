@@ -91,7 +91,7 @@ Der Nachweis bleibt offen, bis ein berechtigter Prometheus-Server die getaggte E
 
 Die Projektartefakte sind vorhanden: [Spec](../specs/ai-review.md), [Review-Workflow](../.github/workflows/ai-review.yml), [Prompt](../prompts/review-system.md), [Evals](../evals/), [Eval-Workflow](../.github/workflows/ai-prompt-eval.yml), [ADR](adr/0001-ai-review-in-der-pipeline.md) und [Reflexion](../AI_INTEGRATION.md). Das Modell läuft im GitHub-Runner; der Bot kommentiert Python-Diffs und entscheidet nicht über einen Merge.
 
-Die Reflexion beschreibt jetzt den vorhandenen Code und benennt die fehlenden eigenen Messungen. Für eine vollständige Team-Abnahme fehlen verlinkte eigene Test-PRs mit AI-Kommentar, ein Injection-Test-PR und ein erfolgreicher Prompt-Eval-Lauf. Die übernommenen Tag-12-Checks verlangten stattdessen Snyk/DAST/SARIF und waren damit sachlich dem falschen Thema zugeordnet; die Projektchecks wurden an die tatsächlich bereitgestellte Aufgabenquelle angepasst.
+Die Reflexion beschreibt jetzt den vorhandenen Code und benennt die fehlenden eigenen Messungen. Für eine vollständige Team-Abnahme fehlen verlinkte eigene Test-PRs mit AI-Kommentar, ein Injection-Test-PR und ein erfolgreicher Prompt-Eval-Lauf. Die übernommenen Tag-12-Checks bezogen sich auf Security-Scans und SARIF-Berichte. Die Projektchecks wurden an die tatsächliche Aufgabenstellung zum AI-Review angepasst.
 
 ## Rückstände und nächste überprüfbare Schritte
 

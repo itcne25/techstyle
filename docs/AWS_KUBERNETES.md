@@ -8,7 +8,7 @@ Traefik nimmt HTTP über Host-Port 80 an. Ansible hinterlegt die Elastic IP der 
 
 - AWS-Zugang und Berechtigungen für EC2, S3 und den authentifizierten EC2-Konsolenabruf. Im Learner Lab müssen temporäre Zugangsdaten bei jeder neuen Sitzung aktualisiert werden.
 - S3-Bucket mit Versionierung, serverseitiger Verschlüsselung und blockiertem öffentlichem Zugriff. Der Terraform-Pfad lautet `techstyle/kubernetes/terraform.tfstate`, mit S3-Locking. Der Bucket liegt ausserhalb des Cluster-Stacks und bleibt bei dessen Löschung erhalten.
-- Repository-Secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `SSH_PUBLIC_KEY`, `SSH_PRIVATE_KEY` sowie für die GHCR-Veröffentlichung `SNYK_TOKEN`. Zuständige Person und Runner verwenden separate lokale SSH-Key-Dateien, falls für beide getrennte Schlüssel im Betrieb eingerichtet werden.
+- Repository-Secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `SSH_PUBLIC_KEY` und `SSH_PRIVATE_KEY`. Zuständige Person und Runner verwenden separate lokale SSH-Key-Dateien, falls für beide getrennte Schlüssel im Betrieb eingerichtet werden.
 - Repository-Variablen `TF_STATE_BUCKET` und `K8S_OPERATOR_CIDR` mit der öffentlichen IPv4 des Operators als `/32`. Optional `K8S_AWS_REGION`, `TF_STATE_REGION` und nach dem ersten akzeptierten Plan `K8S_AMI_ID` setzen. Die voreingestellte Region ist `us-east-1`. Bei lokaler Nutzung in einer anderen Region `regions` in der Inventardatei entsprechend setzen.
 
 ## Tag 18 · Cluster bereitstellen
@@ -30,7 +30,7 @@ Für das rohe Manifest ein veröffentlichtes Image auswählen und den Laufzeit-S
 
 ## Tag 19 · Helm und Ingress
 
-Der Container-Workflow veröffentlicht nach erfolgreichem Test und Security-Gate `ghcr.io/itcne25/techstyle:sha-<commit>`. Die Registry muss das Image lesbar machen. Bei privaten Images `image.pullSecrets` auf ein vorhandenes Registry-Secret im Namespace setzen. Zwei vorhandene SHA-Tags für die Helm-Historie auswählen. Den Ingress-Host `techstyle.<CONTROL_IP>.nip.io` mit der Elastic IP aus `terraform -chdir=terraform output -raw control_ip` bilden.
+Der Container-Workflow veröffentlicht nach erfolgreichen Anwendungstests und dem Compose-Smoke-Test `ghcr.io/itcne25/techstyle:sha-<commit>`. Die Registry muss das Image lesbar machen. Bei privaten Images `image.pullSecrets` auf ein vorhandenes Registry-Secret im Namespace setzen. Zwei vorhandene SHA-Tags für die Helm-Historie auswählen. Den Ingress-Host `techstyle.<CONTROL_IP>.nip.io` mit der Elastic IP aus `terraform -chdir=terraform output -raw control_ip` bilden.
 
 Die AWS-Lab-Demo bezieht das Image aus der privaten ECR-Registry `techstyle-k8s` und verwendet [values-aws-lab.yaml](../charts/techstyle/values-aws-lab.yaml). Dazu `techstyle-ecr` als `kubernetes.io/dockerconfigjson` im Namespace `techstyle` hinterlegen. ECR-Anmeldetokens laufen nach 12 Stunden ab. Vor späteren Pulls den Secret mit einem frischen Token aktualisieren. Die Produktionsvorlage bleibt auf das GHCR-Image ausgelegt.
 

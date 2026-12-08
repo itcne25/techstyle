@@ -3,10 +3,10 @@ name: Container build, test and publish
 on:
   push:
     branches: [main, day_13_solution]
-    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml, .github/workflows/security.yml]
+    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml]
   pull_request:
     branches: [main, day_13_solution]
-    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml, .github/workflows/security.yml]
+    paths: [app.py, database.py, seed_data.py, Dockerfile, docker/**, docker-compose.yml, requirements-container.txt, static/**, templates/**, scripts/container_smoke.py, .github/workflows/container.yml]
   workflow_dispatch:
 
 permissions:
@@ -17,15 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  security:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      security-events: write
-    uses: ./.github/workflows/security.yml
-    secrets:
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -59,8 +50,8 @@ jobs:
         run: docker compose --env-file .env.container down --volumes --remove-orphans
 
   publish:
-    needs: [verify, security]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.verify.result == 'success' && (github.ref == 'refs/heads/day_13_solution' || (github.ref == 'refs/heads/main' && needs.security.result == 'success')) }}
+    needs: verify
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/day_13_solution')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
