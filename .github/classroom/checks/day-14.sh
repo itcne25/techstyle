@@ -10,7 +10,7 @@ check_file_contains "compose-file" "Shop wird auf Port 80 angeboten" "docker-com
 check_file_contains "compose-file" "PostgreSQL-Daten sind persistent" "docker-compose.prod.yml" "postgres-data:"
 check_file_exists "cd-workflow" "AWS-Workflow vorhanden" ".github/workflows/deploy-aws.yml"
 check_file_contains "ci-trigger" "Deployment startet bei Push auf main" ".github/workflows/deploy-aws.yml" "branches:.*main"
-check_file_contains "testing" "Tests vor Build" ".github/workflows/deploy-aws.yml" "needs: test"
+check_file_contains "testing" "Tests vor Build" ".github/workflows/deploy-aws.yml" 'needs:[[:space:]]*(test|\[[^]]*\btest\b)'
 check_file_contains "ecr-push" "Image wird nach ECR gepusht" ".github/workflows/deploy-aws.yml" "docker push"
 check_file_contains "ecr-push" "Commit-SHA wird als Image-Tag genutzt" ".github/workflows/deploy-aws.yml" "GITHUB_SHA"
 check_file_contains "aws-credentials" "AWS-Zugangsdaten kommen aus Secrets" ".github/workflows/deploy-aws.yml" "secrets.AWS_SESSION_TOKEN"

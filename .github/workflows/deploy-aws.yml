@@ -17,6 +17,14 @@ env:
   ECR_REPOSITORY: ts/prod-images
 
 jobs:
+  security:
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
   test:
     name: Test application and container stack
     runs-on: ubuntu-latest
@@ -55,7 +63,7 @@ jobs:
 
   build:
     name: Build and push SHA image to ECR
-    needs: test
+    needs: [test, security]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
