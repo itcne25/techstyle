@@ -497,7 +497,7 @@ def inject_cart_count():
 
 @app.context_processor
 def inject_now():
-    return {"now": datetime.datetime.utcnow()}
+    return {"now": datetime.datetime.now(datetime.timezone.utc)}
 
 
 # ─────────────────────────────────────────────
