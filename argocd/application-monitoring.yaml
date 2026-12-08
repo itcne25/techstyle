@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: techstyle-monitoring
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 94.6.0
+      helm:
+        releaseName: techstyle-monitoring
+        valuesObject:
+          alertmanager:
+            enabled: false
+          kubeControllerManager:
+            enabled: false
+          kubeEtcd:
+            enabled: false
+          kubeScheduler:
+            enabled: false
+          kubeProxy:
+            enabled: false
+          prometheus:
+            prometheusSpec:
+              retention: 48h
+              retentionSize: 1GB
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 1Gi}
+          grafana:
+            admin:
+              existingSecret: techstyle-grafana-admin
+            sidecar:
+              dashboards:
+                enabled: true
+            resources:
+              requests: {cpu: 50m, memory: 128Mi}
+              limits: {memory: 512Mi}
+    - repoURL: https://github.com/itcne25/techstyle.git
+      targetRevision: main
+      path: monitoring/grafana
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
