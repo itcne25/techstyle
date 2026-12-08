@@ -1,0 +1,42 @@
+name: DORA-Metriken
+
+on:
+  pull_request:
+    paths: [DORA.md, scripts/dora.py, scripts/dora_collect.py, .github/workflows/dora.yml]
+  workflow_dispatch:
+    inputs:
+      tage:
+        description: Messzeitraum in Tagen
+        type: string
+        default: '28'
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      DORA_WORKFLOW: ${{ vars.DORA_WORKFLOW || 'deploy-aws.yml' }}
+      DORA_TAGE: ${{ inputs.tage || (github.event_name == 'pull_request' && '90') || '28' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Read deployments and incidents
+        run: python scripts/dora_collect.py deployments.csv
+      - name: Report the five metrics
+        run: |
+          printf '## DORA-Metriken aus `%s`\n\n' "$DORA_WORKFLOW" >> "$GITHUB_STEP_SUMMARY"
+          python scripts/dora.py deployments.csv --tage "$DORA_TAGE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dora-deployments
+          path: deployments.csv
