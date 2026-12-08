@@ -106,6 +106,29 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
+      - name: Allow this runner to reach EC2 over SSH
+        id: ssh-access
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          set -euo pipefail
+          runner_ip=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
+          group=$(aws ec2 describe-instances \
+            --filters "Name=ip-address,Values=$EC2_HOST" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[0].Instances[0].SecurityGroups[0].GroupId' --output text)
+          if [[ -z "$group" || "$group" == "None" ]]; then
+            echo "::error title=EC2 instance not found::No running EC2 instance has public IP $EC2_HOST"
+            exit 1
+          fi
+          rule=$(aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp \
+            --port 22 --cidr "$runner_ip/32" \
+            --query 'SecurityGroupRules[0].SecurityGroupRuleId' --output text)
+          if [[ -z "$rule" || "$rule" == "None" ]]; then
+            echo "::error title=SSH access rule not created::AWS did not return a security group rule ID"
+            exit 1
+          fi
+          echo "group=$group" >> "$GITHUB_OUTPUT"
+          echo "rule=$rule" >> "$GITHUB_OUTPUT"
       - name: Prepare SSH and server configuration
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
@@ -153,6 +176,12 @@ jobs:
           aws ecr get-login-password --region "$AWS_REGION" | ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" "docker login --username AWS --password-stdin '$ECR_REGISTRY'"
           ssh -i "$key" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" "ubuntu@$EC2_HOST" 'cd ~/techstyle && chmod 600 .env.next && docker compose --env-file .env.next -f docker-compose.prod.yml pull && mv .env.next .env && docker compose --env-file .env -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 180 && curl --fail --silent --show-error http://127.0.0.1/healthz'
           curl --fail --silent --show-error --retry 5 --retry-delay 3 "http://$EC2_HOST/healthz"
+      - name: Revoke temporary SSH access
+        if: ${{ always() && steps.ssh-access.outputs.rule != '' }}
+        env:
+          GROUP: ${{ steps.ssh-access.outputs.group }}
+          RULE: ${{ steps.ssh-access.outputs.rule }}
+        run: aws ec2 revoke-security-group-ingress --group-id "$GROUP" --security-group-rule-ids "$RULE"
       - name: Remove temporary SSH and Compose secrets
         if: always()
         run: rm -f "$RUNNER_TEMP/techstyle-ssh-key" "$RUNNER_TEMP/techstyle-known-hosts" "$RUNNER_TEMP/techstyle.env"
