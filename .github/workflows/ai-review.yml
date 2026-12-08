@@ -12,18 +12,49 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write   # Kommentar im PR schreiben
-
-# Ein neuer Push auf denselben PR bricht den laufenden Review ab.
-concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 env:
   MODEL: gemma3:4b      # Feste Variante; Tag ist kein unveränderlicher Digest.
 
 jobs:
+  changes:
+    name: Check Python changes in this push
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      review: ${{ steps.python.outputs.review }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether to run the AI review
+        id: python
+        shell: bash
+        env:
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Review on open and when the previous revision cannot be compared.
+          if [[ "$ACTION" == synchronize && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+            git diff --quiet "$BEFORE" "$AFTER" -- '*.py' 2>/dev/null; then
+            echo 'review=false' >> "$GITHUB_OUTPUT"
+            echo 'Review skipped: this push leaves Python files unchanged.'
+          else
+            echo 'review=true' >> "$GITHUB_OUTPUT"
+          fi
+
   ai-review:
+    needs: changes
+    if: needs.changes.outputs.review == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ai-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:

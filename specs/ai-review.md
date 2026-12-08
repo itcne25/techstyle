@@ -7,7 +7,7 @@ menschliche Reviewer sich auf Architektur und Fachlogik konzentrieren können. D
 TechStyle darf dabei keinen externen AI-Dienst erreichen.
 
 ## Anforderungen
-- Läuft bei jedem Pull Request, der Python-Dateien ändert (`opened`, `synchronize`)
+- Läuft beim Öffnen eines Pull Requests mit Python-Änderungen und erneut, wenn ein späterer Push Python-Dateien ändert. Ist der vorherige Commit nicht vergleichbar, läuft der Review erneut.
 - Das Modell läuft self-hosted im Runner (Ollama als Service-Container), der Code verlässt
   GitHub nicht, es braucht weder Account noch API-Key
 - Modellvariante und Ollama-Image sind fest ausgewählt (`gemma3:4b`, `ollama/ollama:0.34.4`); ein unveränderlicher Modell-Digest ist bislang nicht dokumentiert
