@@ -11,6 +11,9 @@ ingress:
   className: public
   host: ""
   tlsSecret: ""
+  catalog:
+    host: ""
+    operatorCIDR: ""
 
 postgres:
   image: postgres:17-alpine

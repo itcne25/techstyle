@@ -1,0 +1,33 @@
+{{- if and .Values.ingress.enabled .Values.ingress.catalog.host }}
+{{- if eq .Values.ingress.host .Values.ingress.catalog.host }}
+{{- fail "Use different hosts for the operator ingress and the public catalog" }}
+{{- end }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ .Release.Name }}-operator
+spec:
+  ipAllowList:
+    sourceRange:
+      - {{ required "Set ingress.catalog.operatorCIDR when enabling the public catalog" .Values.ingress.catalog.operatorCIDR | quote }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-catalog
+spec:
+  ingressClassName: {{ .Values.ingress.className | quote }}
+  rules:
+    - host: {{ .Values.ingress.catalog.host | quote }}
+      http:
+        paths:
+          {{- range $path, $type := dict "/" "Exact" "/about" "Exact" "/healthz" "Exact" "/product" "Prefix" "/static" "Prefix" }}
+          - path: {{ $path | quote }}
+            pathType: {{ $type }}
+            backend:
+              service:
+                name: {{ $.Release.Name }}-web
+                port:
+                  name: http
+          {{- end }}
+{{- end }}
