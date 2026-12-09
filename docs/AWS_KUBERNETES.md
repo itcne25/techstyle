@@ -61,7 +61,7 @@ helm history techstyle -n techstyle
 
 Nach einem zweiten Upgrade die Helm-Historie und den Shop im Browser als Nachweis erfassen. Die Kubernetes-Datenbank nutzt lokales Hostpath-Storage des Labs. Ein Node-Verlust kann den Datenbankbetrieb unterbrechen und erfordert die Wiederherstellung aus einem Backup.
 
-Der öffentliche HTTP-Katalog verwendet den AWS-DNS-Namen der Control Plane und stellt Startseite, Produktseiten, statische Dateien und `/healthz` bereit. Der Lab-Host mit Warenkorb, Checkout und Admin ist per Traefik-Middleware auf `ingress.catalog.operatorCIDR` beschränkt. Diese Adresse muss mit `operator_cidr` in Terraform übereinstimmen. Argo CD und Monitoring sind über SSH-Tunnel erreichbar.
+Der öffentliche HTTP-Katalog verwendet den AWS-DNS-Namen der Control Plane und stellt Startseite, Produktseiten, statische Dateien und `/healthz` bereit. Der Lab-Host mit Warenkorb, Checkout und Admin erlaubt `ingress.catalog.operatorCIDR` sowie die Adressen in `ingress.catalog.additionalOperatorCIDRs`. Die erste Adresse muss mit `operator_cidr` in Terraform übereinstimmen. Wechselnde Betreiberadressen können im Lab über die Root-Application als Helm-Parameter `ingress.catalog.additionalOperatorCIDRs[0]` für die Child-Application `techstyle` gesetzt werden. Jede IPv4-Adresse wird als `/32` eingetragen und gilt für HTTP am Lab-Host. Argo CD und Monitoring sind über SSH-Tunnel erreichbar.
 
 Bei einer bestehenden Installation zuerst den Ingress und die Middleware über Argo CD synchronisieren. Danach den Terraform-Plan anwenden, der die öffentliche HTTP-Security-Group ausschliesslich der Control Plane zuordnet.
 

@@ -10,6 +10,9 @@ spec:
   ipAllowList:
     sourceRange:
       - {{ required "Set ingress.catalog.operatorCIDR when enabling the public catalog" .Values.ingress.catalog.operatorCIDR | quote }}
+      {{- range .Values.ingress.catalog.additionalOperatorCIDRs }}
+      - {{ . | quote }}
+      {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
