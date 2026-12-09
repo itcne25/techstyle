@@ -33,3 +33,7 @@ jobs:
           helm template techstyle charts/techstyle --set-string image.tag=replace-with-published-sha > "$RUNNER_TEMP/techstyle.yaml"
           diff -u <(tail -n +3 k8s/app-deployment.yaml) "$RUNNER_TEMP/techstyle.yaml"
           kubectl kustomize monitoring/grafana >/dev/null
+      - name: Render the AWS Lab child Applications and validate the shop values
+        run: |
+          kubectl kustomize argocd >/dev/null
+          helm lint charts/techstyle -f charts/techstyle/values-aws-lab.yaml

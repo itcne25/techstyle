@@ -74,12 +74,22 @@ curl -fsS "http://$SHOP_HOST/healthz"
 
 Nach `Synced` und `Healthy` einen neuen veröffentlichten Tag ausschliesslich in Git eintragen. Git-SHA, Container-Image und erfolgreichen Healthcheck protokollieren. Für den Self-Heal-Nachweis die Replikazahl des Web-Deployments kurz ändern und beobachten, wie Argo CD sie auf den Git-Wert zurücksetzt. Die Argo-CD-UI erreicht der Operator per SSH-Tunnel zur Control Plane und `kubectl -n argocd port-forward svc/argocd-server 8080:443`.
 
-Die Lab-Application liest den Branch `feat/aws-gitops` und `values-aws-lab.yaml`. Dazu vor dem Anwenden der Application `spec.source.targetRevision` und `spec.source.helm.valueFiles` in einer lokalen Kopie setzen. Die Monitoring-Application verwendet denselben Branch für ihre zweite Quelle, damit das Dashboard des Lab-Branches geladen wird.
+### App of Apps im AWS Learner Lab
+
+Die Root-Application `techstyle-root` liest die Kustomize-Konfiguration in `argocd/` von `main`. Sie verwaltet die beiden Applications `techstyle` und `techstyle-monitoring`. Kustomize setzt für den Shop `values-aws-lab.yaml`. Eine bestehende Application `techstyle` wird über ihren Namen übernommen und behält ihren Namespace und Release-Namen.
+
+Vor dem Bootstrap im Namespace `techstyle` die Secrets `techstyle-runtime` und `techstyle-ecr` einrichten. Im Namespace `monitoring` den Secret `techstyle-grafana-admin` mit `admin-user` und `admin-password` anlegen. Dann einmalig die Root-Application anwenden und danach Änderungen an den Child-Applications über Git pflegen.
+
+```bash
+kubectl kustomize argocd
+kubectl apply -f argocd/application-root.yaml
+kubectl -n argocd get applications
+```
 
 **Test und Produktion** verwenden im Lab getrennte Namespaces (`techstyle-test`, `techstyle`) und separate Argo Applications mit demselben API-Server. `values-test.yaml` würde einen Vorab-SHA, einen separaten DNS-Namen und kleine Ressourcengrenzen setzen. Produktionswerte geben einen geprüften SHA, produktives TLS, passende Replikazahl und gesicherte Datenhaltung vor. Für einen Shop mit realen Kundendaten ist ein eigener Produktionscluster mit eigener AWS-Kontogrenze vorgesehen.
 
 ## Tag 21 · Monitoring und Übergabe
 
-Vor `kubectl apply -f argocd/application-monitoring.yaml` den Namespace `monitoring` und darin den Secret `techstyle-grafana-admin` mit `admin-user` und `admin-password` erzeugen. Der Stack installiert Prometheus, Node Exporter und Grafana. Grafana bekommt das vorhandene TechStyle-Hostdashboard automatisch als ConfigMap. Über `kubectl -n monitoring port-forward svc/techstyle-monitoring-grafana 3000:80` öffnen. Im Dashboard CPU, RAM, Root-Dateisystem und Exporter-Erreichbarkeit mit echten Daten prüfen. Prometheus-Daten bleiben im Lab für bis zu 48 Stunden und bis zu 1 GB pro Pod verfügbar. Für dauerhafte Aufbewahrung Monitoring-Storage ergänzen.
+Die Child-Application `techstyle-monitoring` installiert Prometheus, Node Exporter und Grafana. Grafana bekommt das vorhandene TechStyle-Hostdashboard automatisch als ConfigMap. Über `kubectl -n monitoring port-forward svc/techstyle-monitoring-grafana 3000:80` öffnen. Im Dashboard CPU, RAM, Root-Dateisystem und Exporter-Erreichbarkeit mit echten Daten prüfen. Prometheus-Daten bleiben im Lab für bis zu 48 Stunden und bis zu 1 GB pro Pod verfügbar. Für dauerhafte Aufbewahrung Monitoring-Storage ergänzen.
 
 Den End-to-End-Beleg mit demselben Image-SHA in Registry, Git und laufendem Pod sowie erfolgreichem Ingress-Healthcheck erfassen. Vor einem Produktionswechsel gehören TLS, abgesicherte Secrets, ein Restore-Test, längerfristiges Monitoring und eine Übergabe mit Zuständigkeiten auf die Arbeitsliste. Das [Runbook](RUNBOOK.md) enthält die Störungs- und Rollback-Schritte.
