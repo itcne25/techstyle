@@ -500,13 +500,14 @@ def prepare_known_hosts(
     if (is_new_instance or is_managed) and not any(
         tag.get("Key") == "TechStyleSshHostKey" for tag in tags
     ):
-        aws_json(
+        run_aws(
             "ec2",
             "create-tags",
             "--resources",
             instance_id,
             "--tags",
             json.dumps([{"Key": "TechStyleSshHostKey", "Value": key}]),
+            output_json=False,
         )
     known_hosts = Path(require_env("RUNNER_TEMP")) / "techstyle-known-hosts"
     known_hosts.write_text(f"{host} {key}\n", encoding="utf-8")
