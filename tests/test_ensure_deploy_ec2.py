@@ -162,8 +162,8 @@ def test_new_instance_pins_and_persists_its_console_host_key(
     monkeypatch, tmp_path
 ):
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
-    aws_json = Mock(return_value={})
-    monkeypatch.setattr(ensure_deploy_ec2, "aws_json", aws_json)
+    run = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(ensure_deploy_ec2.subprocess, "run", run)
     monkeypatch.setattr(
         ensure_deploy_ec2,
         "console_host_key",
@@ -177,13 +177,19 @@ def test_new_instance_pins_and_persists_its_console_host_key(
     assert (tmp_path / "techstyle-known-hosts").read_text() == (
         "203.0.113.7 ssh-ed25519 YWJjZA==\n"
     )
-    aws_json.assert_called_once_with(
-        "ec2",
-        "create-tags",
-        "--resources",
-        "i-new",
-        "--tags",
-        '[{"Key": "TechStyleSshHostKey", "Value": "ssh-ed25519 YWJjZA=="}]',
+    run.assert_called_once_with(
+        [
+            "aws",
+            "--no-cli-pager",
+            "ec2",
+            "create-tags",
+            "--resources",
+            "i-new",
+            "--tags",
+            '[{"Key": "TechStyleSshHostKey", "Value": "ssh-ed25519 YWJjZA=="}]',
+        ],
+        capture_output=True,
+        text=True,
     )
 
 
