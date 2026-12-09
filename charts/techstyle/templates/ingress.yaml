@@ -3,6 +3,10 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Name }}
+  {{- if .Values.ingress.catalog.host }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: {{ printf "%s-%s-operator@kubernetescrd" .Release.Namespace .Release.Name | quote }}
+  {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className | quote }}
   {{- with .Values.ingress.tlsSecret }}

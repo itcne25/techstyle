@@ -105,6 +105,20 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   to_port           = 80
 }
 
+resource "aws_security_group" "catalog" {
+  name        = "${var.cluster_name}-catalog"
+  description = "Public TechStyle catalog on the ingress node"
+  vpc_id      = aws_vpc.cluster.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "catalog" {
+  security_group_id = aws_security_group.catalog.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+}
+
 resource "aws_vpc_security_group_egress_rule" "outbound" {
   security_group_id = aws_security_group.nodes.id
   cidr_ipv4         = "0.0.0.0/0"
@@ -123,7 +137,7 @@ resource "aws_instance" "node" {
   instance_type          = var.instance_type
   subnet_id              = aws_subnet.nodes.id
   key_name               = aws_key_pair.operator.key_name
-  vpc_security_group_ids = [aws_security_group.nodes.id]
+  vpc_security_group_ids = each.value == "control" ? [aws_security_group.nodes.id, aws_security_group.catalog.id] : [aws_security_group.nodes.id]
 
   root_block_device {
     volume_type = "gp3"

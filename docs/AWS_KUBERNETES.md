@@ -59,7 +59,11 @@ curl -fsS "http://$SHOP_HOST/healthz"
 helm history techstyle -n techstyle
 ```
 
-Nach einem zweiten Upgrade die Helm-Historie und den Shop im Browser als Nachweis erfassen. Der Ingress ist als HTTP-Lab-Endpunkt für die Operator-IP eingerichtet. Für öffentlich erreichbaren Betrieb zuerst TLS, DNS und eine passende Security Group bereitstellen. Die Kubernetes-Datenbank nutzt lokales Hostpath-Storage des Labs. Ein Node-Verlust kann den Datenbankbetrieb unterbrechen und erfordert die Wiederherstellung aus einem Backup.
+Nach einem zweiten Upgrade die Helm-Historie und den Shop im Browser als Nachweis erfassen. Die Kubernetes-Datenbank nutzt lokales Hostpath-Storage des Labs. Ein Node-Verlust kann den Datenbankbetrieb unterbrechen und erfordert die Wiederherstellung aus einem Backup.
+
+Der öffentliche HTTP-Katalog verwendet den AWS-DNS-Namen der Control Plane und stellt Startseite, Produktseiten, statische Dateien und `/healthz` bereit. Der Lab-Host mit Warenkorb, Checkout und Admin ist per Traefik-Middleware auf `ingress.catalog.operatorCIDR` beschränkt. Diese Adresse muss mit `operator_cidr` in Terraform übereinstimmen. Argo CD und Monitoring sind über SSH-Tunnel erreichbar.
+
+Bei einer bestehenden Installation zuerst den Ingress und die Middleware über Argo CD synchronisieren. Danach den Terraform-Plan anwenden, der die öffentliche HTTP-Security-Group ausschliesslich der Control Plane zuordnet.
 
 ## Tag 20 · Übergabe an Argo CD
 
